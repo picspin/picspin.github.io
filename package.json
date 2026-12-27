@@ -1,0 +1,19 @@
+{
+  "name": "picture-spin",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test",
+    "build": "astro build",
+    "dev": "astro dev"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@astrojs/rss": "4.0.20",
+    "astro": "7.5.3"
+  }
+}

@@ -1,0 +1,50 @@
+name: Picture Spin Astro
+on:
+  push:
+    branches: [pic-spin-astro]
+permissions:
+  contents: read
+concurrency:
+  group: picture-spin-publish
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: picture-spin-site
+          path: dist/
+          include-hidden-files: true
+      - name: Check out current Pages branch only if opted in
+        if: vars.PICTURE_PAGES_PUBLISH == '1'
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.PICTURE_PAGES_PUSH_TOKEN }}
+          path: pages-checkout
+      - name: Fast-forward existing Pages branch
+        if: vars.PICTURE_PAGES_PUBLISH == '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f pages-checkout/legacy/index.html
+          mkdir -p pages-checkout/blog pages-checkout/ps
+          rsync -a dist/blog/ pages-checkout/blog/
+          rsync -a dist/ps/ pages-checkout/ps/
+          cp dist/{.nojekyll,index.html,rss.xml,feed.json,publish-manifest.json} pages-checkout/
+          git -C pages-checkout add -- .nojekyll blog ps index.html rss.xml feed.json publish-manifest.json
+          if ! git -C pages-checkout diff --cached --quiet; then
+            git -C pages-checkout -c user.name="Picture Spin Build" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Build Picture Spin from ${GITHUB_SHA:0:12}"
+            git -C pages-checkout push origin HEAD:main
+          fi
