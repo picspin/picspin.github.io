@@ -1,0 +1,10 @@
+# Pic Spin portfolio agent
+
+The live GitHub Pages build runs a local public-project search. It does not send prompts or make requests to Qwen. To enable the optional model backend:
+
+1. Run `node integrations/portfolio-agent/bridge.mjs` on an owner-controlled host. Set `PORTFOLIO_QWEN_MODEL` and `PORTFOLIO_QWEN_API_KEY` as **server secrets**. The process only binds to loopback and calls the fixed OpenAI-compatible upstream.
+2. Put `/portfolio-chat` behind the owner's HTTPS reverse proxy with request-size limits, per-client rate limiting and bot/access protection appropriate for Qwen's capacity. CORS is not authentication; the process cap is an additional budget, not a substitute for these checks. Configure access and prompt retention before publishing.
+3. Put the approved gateway URL (not the upstream API or a key) in `data-agent-endpoint` on the chat card in `src/home.html`. Replace the local-only copy with accurate wording and a privacy notice identifying the external request. Rebuild and test from the public origin.
+4. Public-only curated sources live in `public/ps/portfolio-kb.mjs`. The bridge retrieves only matched entries, never reads private repositories or the personal CV, and does not grant tools or site/admin operations to the model.
+
+The bridge intentionally accepts only one user question per request. Configure no prompt logging at the proxy, and use a dedicated upstream credential and budget.
