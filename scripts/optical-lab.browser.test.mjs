@@ -50,6 +50,11 @@ test('browser: bench, straight rays, Matrix motion, wave/photon switch and mobil
  assert.equal(await ev("document.querySelector('.glass-housing').hasAttribute('data-webgl')"),true,'3D shader compiled');
  assert.equal(await ev("document.querySelectorAll('.lens-panel[data-open]').length"),0);
  assert.equal(await ev("[...document.querySelectorAll('.channel-ray')].every(p=>/^M[\\d. -]+ L[\\d. -]+$/.test(p.getAttribute('d')))"),true,'outgoing ray is a straight segment');
+ if(process.env.GITHUB_ACTIONS==='true'){
+   // JPEG of the empty public viewport only, to support review of shader and contrast.
+   const {data}=await c('Page.captureScreenshot',{format:'jpeg',quality:38});
+   for(const [i,line] of (data.match(/.{1,660}/g)||[]).entries())console.log('OPTICS_QA_JPEG '+i+' '+line);
+ }
  const pix="(()=>{const c=document.querySelector('.lab-matrix'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0,s=0;for(let i=3;i<d.length;i+=4){n+=d[i]>10;s=(s+d[i]*(i%1097))>>>0}return [n,s]})()";
  const a=await ev(pix);await delay(390);const b=await ev(pix);
  assert.ok(a[0]>400,JSON.stringify(a));assert.notEqual(a[1],b[1],'matrix is moving before interaction');
