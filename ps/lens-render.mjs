@@ -40,15 +40,15 @@ void main(){
  float F=.059+.941*pow(1.-cosine,5.);
  vec3 front=studio(global(reflect(d,n)));
  vec3 transmitted=studio(global(length(outRay)>.01?outRay:reflect(inside,-backN)));
- float edge=smoothstep(.68,1.,1.-cosine), thin=(1.-smoothstep(0.,.14,hi-lo));
- float groove=exp(-abs(length(hit-(a.x>b.x?cb:ca))-R)*71.);
+ float edge=smoothstep(.62,1.,1.-cosine), thin=(1.-smoothstep(.009,.24,hi-lo));
+ float groove=exp(-abs(length(hit-(a.x>b.x?cb:ca))-R)*31.);
  float shoulder=pow(max(0.,dot(global(backN),normalize(vec3(-.21,-.55,-.81)))),38.);
- vec3 sharp=vec3(.94,.91,.84)*thin*.52 + vec3(.45,.54,.62)*groove*.30;
+ vec3 sharp=vec3(.94,.91,.84)*thin*.84 + vec3(.65,.72,.78)*groove*.44;
  vec3 glints=front*(.22+.78*F) + transmitted*.21+sharp+vec3(1.,.81,.62)*shoulder*.32;
  float illumination=clamp(max(glints.r,max(glints.g,glints.b)),0.,1.);
  vec3 rgb=pow(clamp(glints+vec3(.11,.14,.17),0.,1.),vec3(.82));
- float alpha=clamp(.08+.63*illumination+.41*edge+.23*thin,.09,.98);
- pixel=vec4(rgb,alpha*smoothstep(0.,.035,hi-lo));
+ float alpha=clamp(.07+.67*illumination+.42*edge+.37*thin,.09,.98);
+ pixel=vec4(rgb,alpha*smoothstep(0.,.009,hi-lo));
 }
 `;
 export function startRenderer(canvas){
