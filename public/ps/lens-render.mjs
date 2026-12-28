@@ -1,19 +1,26 @@
-import {R,C,projection} from './lens-physics.mjs';
+import {planes,projection} from './lens-physics.mjs';
 const vertex='#version 300 es\nin vec2 xy;void main(){gl_Position=vec4(xy,0.,1.);}';
 const fragment=`#version 300 es
 precision highp float;
 out vec4 pixel;
 uniform vec2 shape;
 uniform vec2 angles;
-uniform float R,C,extent;
+uniform float extent;
+uniform vec4 faces[5];
 vec3 yaw(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(c*p.x-s*p.z,p.y,s*p.x+c*p.z);}
 vec3 roll(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(c*p.x-s*p.y,s*p.x+c*p.y,p.z);}
 vec3 local(vec3 p){return yaw(roll(p,-angles.y),-angles.x);}
 vec3 global(vec3 p){return roll(yaw(p,angles.x),angles.y);}
-vec2 roots(vec3 o,vec3 d,vec3 c){
- vec3 q=o-c;float b=dot(q,d);float e=b*b-dot(q,q)+R*R;
- if(e<0.)return vec2(1.e5,-1.e5);
- float k=sqrt(e);return vec2(-b-k,-b+k);
+bool clipPrism(vec3 o,vec3 d,out float lo,out float hi,out int faceIn,out int faceOut){
+ lo=-1.e6;hi=1.e6;faceIn=0;faceOut=0;
+ for(int i=0;i<5;i++){
+  float q=faces[i].w-dot(faces[i].xyz,o), u=dot(faces[i].xyz,d);
+  if(abs(u)<.000001){if(q<0.)return false;continue;}
+  float t=q/u;
+  if(u<0.&&t>lo){lo=t;faceIn=i;}
+  if(u>0.&&t<hi){hi=t;faceOut=i;}
+ }
+ return hi>=max(lo,0.);
 }
 vec3 studio(vec3 v){
  float key=pow(max(0.,dot(v,normalize(vec3(-.61,.62,.48)))),44.);
@@ -25,30 +32,29 @@ vec3 studio(vec3 v){
 void main(){
  vec2 uv=(gl_FragCoord.xy/shape*2.-1.)*extent;
  vec3 o=local(vec3(uv,4.)),d=local(vec3(0.,0.,-1.));
- vec3 ca=vec3(C,0.,0.), cb=-ca;
- vec2 a=roots(o,d,ca),b=roots(o,d,cb);
- float lo=max(a.x,b.x),hi=min(a.y,b.y);
- if(lo>hi){pixel=vec4(0.);return;}
- vec3 hit=o+d*lo, n=normalize(hit-(a.x>b.x?ca:cb));
- vec3 inside=refract(d,n,1./1.642);
- vec3 p=hit+.0001*inside;
- vec2 aa=roots(p,inside,ca),bb=roots(p,inside,cb);
- float travel=min(aa.y,bb.y);
- vec3 back=p+inside*travel, backN=normalize(back-(aa.y<bb.y?ca:cb));
+ float lo,hi; int faceIn,faceOut;
+ if(!clipPrism(o,d,lo,hi,faceIn,faceOut)){pixel=vec4(0.);return;}
+ vec3 hit=o+d*lo, n=faces[faceIn].xyz;
+ vec3 inside=refract(d,n,1./1.642), p=hit+.0001*inside;
+ float cut, travel; int i2,j2;
+ if(!clipPrism(p,inside,cut,travel,i2,j2)){pixel=vec4(0.);return;}
+ vec3 backN=faces[j2].xyz;
  vec3 outRay=refract(inside,-backN,1.642);
  float cosine=max(dot(-d,n),0.);
  float F=.059+.941*pow(1.-cosine,5.);
  vec3 front=studio(global(reflect(d,n)));
  vec3 transmitted=studio(global(length(outRay)>.01?outRay:reflect(inside,-backN)));
- float edge=smoothstep(.62,1.,1.-cosine), thin=(1.-smoothstep(.009,.24,hi-lo));
- float groove=exp(-abs(length(hit-(a.x>b.x?cb:ca))-R)*31.);
+ float edge=pow(1.-cosine,3.);
+ float nearest=1.;
+ for(int i=0;i<5;i++){if(i!=faceIn)nearest=min(nearest,abs(faces[i].w-dot(faces[i].xyz,hit)));}
+ float thin=exp(-nearest*69.), groove=exp(-nearest*15.);
  float shoulder=pow(max(0.,dot(global(backN),normalize(vec3(-.21,-.55,-.81)))),38.);
  vec3 sharp=vec3(.94,.91,.84)*thin*.84 + vec3(.65,.72,.78)*groove*.44;
  vec3 glints=front*(.22+.78*F) + transmitted*.21+sharp+vec3(1.,.81,.62)*shoulder*.32;
  float illumination=clamp(max(glints.r,max(glints.g,glints.b)),0.,1.);
  vec3 rgb=pow(clamp(glints+vec3(.11,.14,.17),0.,1.),vec3(.82));
  float alpha=clamp(.07+.67*illumination+.42*edge+.37*thin,.09,.98);
- pixel=vec4(rgb,alpha*smoothstep(0.,.009,hi-lo));
+ pixel=vec4(rgb,alpha*smoothstep(0.,.004,hi-lo));
 }
 `;
 export function startRenderer(canvas){
@@ -61,8 +67,8 @@ export function startRenderer(canvas){
  const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
  const xy=gl.getAttribLocation(program,'xy');gl.vertexAttribPointer(xy,2,gl.FLOAT,false,0,0);gl.enableVertexAttribArray(xy);
- const uniforms=Object.fromEntries(['shape','angles','R','C','extent'].map(k=>[k,gl.getUniformLocation(program,k)]));
- gl.uniform1f(uniforms.R,R);gl.uniform1f(uniforms.C,C);gl.uniform1f(uniforms.extent,projection);gl.clearColor(0,0,0,0);
+ const uniforms=Object.fromEntries(['shape','angles','faces[0]','extent'].map(k=>[k,gl.getUniformLocation(program,k)]));
+ gl.uniform4fv(uniforms['faces[0]'],new Float32Array(planes.flat()));gl.uniform1f(uniforms.extent,projection);gl.clearColor(0,0,0,0);
  return (yaw,roll)=>{
   const scale=Math.min(devicePixelRatio||1,1.6),size=Math.max(1,Math.round(canvas.getBoundingClientRect().width*scale));
   if(canvas.width!==size||canvas.height!==size){canvas.width=canvas.height=size;gl.viewport(0,0,size,size)}

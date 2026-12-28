@@ -10,7 +10,7 @@ const motion=$('#lens-motion');
 let lab;
 const say=(en,zh)=>html.lang.startsWith('zh')?zh:en;
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
-let renderer, width=0,height=0,split=0,phaseId,transitionId,active=null,hot=-1,drag=null,available=[];
+let renderer, width=0,height=0,split=0,phaseId,pendingFlight=null,active=null,hot=-1,drag=null,available=[];
 let manual=false;try{manual=localStorage.getItem('pic-spin-optics-off')==='1'}catch{}
 function setRenderer(){
  try{renderer=startRenderer(canvas)}catch{renderer=null}
@@ -25,6 +25,7 @@ function motionState(){
  motion.setAttribute('aria-pressed',String(!quiet()));
  $('output',motion).textContent=quiet()?say('OFF','关'):say('ON','开');
  lab?.sync();
+ if(quiet()&&pendingFlight)pendingFlight.finish(false);
 }
 motion.addEventListener('click',()=>{manual=!manual;try{localStorage.setItem('pic-spin-optics-off',manual?'1':'0')}catch{}motionState()});
 reduce.addEventListener('change',motionState);
@@ -48,17 +49,17 @@ const groups=ports.map((port,i)=>{
  return {g,paths};
 });
 flight.setAttribute('pathLength','1');
-let yaw=.27,roll=-.055,targetYaw=yaw,targetRoll=roll;
+let yaw=.32,roll=-.045,targetYaw=yaw,targetRoll=roll;
 const pxy=(p,k)=>[width*.5+p[0]*k,height*.5-p[1]*k];
 const pt=p=>p.map(x=>x.toFixed(2)).join(' ');
-const mobAtt=w=>w<680?58:Math.min(124,w*.085);
+
 function paint(){
  if(width<1||height<1)return;
  renderer?.(yaw,roll);
  if(!renderer) $('.glass-fallback',housing).style.transform='rotate('+roll+'rad) scaleX('+(.78+yaw*.6)+')';
  const k=housing.getBoundingClientRect().width/(2*projection);
- const mobile=width<680, xend=width*(mobile?.875:.89);
- const paths=wavelengths.map(nm=>trace(nm,{yawAngle:yaw,rollAngle:roll,impact:.33}));
+ const mobile=width<680, xend=width*(mobile?.704:.804);
+ const paths=wavelengths.map(nm=>trace(nm,{yawAngle:yaw,rollAngle:roll,impact:.27}));
  const entries=paths.map(r=>r?pxy(r.entry,k):[width*.47,height*.46]);
  const input=entries[3], start=[0,input[1]];
  const insideExit=paths[3]?pxy(paths[3].exit,k):input;
@@ -69,15 +70,15 @@ function paint(){
    const exit=r?pxy(r.exit,k):insideExit;
    return {entry:entries[i],exit,slope,physicalY:exit[1]+slope*(xend-exit[0]),index:r?.index??1.64};
  });
- const center=result[3].slope;
- const span=Math.max(.002,result.at(-1).slope-result[0].slope);
- const spread=mobAtt(width);
- const magnification=clamp(spread/(Math.max(40,xend-insideExit[0])*span),1,27);
- available=result.map(({entry,exit,slope,physicalY,index},i)=>{
-  // The unscaled direction is retained for the lab. Display magnifies only
-  // the *angular difference* around the green ray; each ray is still straight.
-  const visibleSlope=center+(slope-center)*magnification;
-  const point=[xend,exit[1]+(xend-exit[0])*visibleSlope];
+ const span=clamp(height*.31,181,mobile?232:278);
+ const measuredMiddle=result[3].exit[1]+(xend-result[3].exit[0])*result[3].slope*.58;
+ const middle=clamp(Math.max(measuredMiddle,input[1]+span/2+3),span/2+82,height-span/2-82);
+ const low=result.at(-1).physicalY, high=result[0].physicalY;
+ available=result.map(({exit,physicalY},i)=>{
+  // The detector is an angular magnifier and UI ruler, not a scale drawing.
+  // Keep the wavelength order and give each resolved band a usable touch target.
+  const linear=i/(ports.length-1), measured=(physicalY-high)/Math.max(.001,low-high);
+  const point=[xend,middle+span*(.45*measured+.55*linear-.5)];
   const d='M'+pt(exit)+' L'+pt(point);
   groups[i].paths.forEach(path=>path.setAttribute('d',d));
   ports[i].style.setProperty('--port-x',xend+'px');ports[i].style.setProperty('--port-y',point[1]+'px');
@@ -97,14 +98,14 @@ function refocus(){
  if(Math.abs(targetYaw-yaw)+Math.abs(targetRoll-roll)>.004)phaseId=requestAnimationFrame(refocus);
 }
 function tilt(y,r){
- targetYaw=clamp(y,.15,.56);targetRoll=clamp(r,-.17,.10);
+ targetYaw=clamp(y,.15,.46);targetRoll=clamp(r,-.13,.025);
  if(!phaseId)phaseId=requestAnimationFrame(refocus);
 }
 grab.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,yaw:targetYaw,roll:targetRoll};grab.setPointerCapture(e.pointerId)});
 grab.addEventListener('pointermove',e=>{if(drag)tilt(drag.yaw+(e.clientX-drag.x)*.004,drag.roll+(e.clientY-drag.y)*.003)});
 for(const name of ['pointerup','pointercancel','lostpointercapture'])grab.addEventListener(name,()=>{drag=null});
 grab.addEventListener('keydown',e=>{
- const dir={ArrowLeft:[-.06,0],ArrowRight:[.06,0],ArrowUp:[0,-.047],ArrowDown:[0,.047],Home:[.27-targetYaw,-.055-targetRoll]}[e.key];
+ const dir={ArrowLeft:[-.06,0],ArrowRight:[.06,0],ArrowUp:[0,-.047],ArrowDown:[0,.047],Home:[.32-targetYaw,-.045-targetRoll]}[e.key];
  if(dir){e.preventDefault();tilt(targetYaw+dir[0],targetRoll+dir[1])}
 });
 if('ResizeObserver' in window)new ResizeObserver(resize).observe(stage);else window.addEventListener('resize',resize,{passive:true});
@@ -139,22 +140,35 @@ function reveal(panel,to,{animated=false,focus=false}={}){
  if(focus)panel.focus({preventScroll:true});
  to?.scrollIntoView({behavior:animated?'smooth':'instant',block:'start'});
 }
+function cancelFlight(){
+ if(pendingFlight){clearTimeout(pendingFlight.timer);pendingFlight=null;}
+ stage.removeAttribute('data-flight');
+}
 function select(i){
  const port=ports[i],panel=$(port.hash);
  lab?.dismiss();
  if(!panel)return;
- clearTimeout(transitionId);
+ cancelFlight();
  if(location.hash!==port.hash)history.pushState(null,'',port.hash);
- if(quiet()||!available[i]){stage.removeAttribute('data-flight');reveal(panel,panel,{focus:true});return;}
+ if(quiet()||!available[i]){reveal(panel,panel,{focus:true});return;}
  highlight(i);
  stage.style.setProperty('--chosen','var(--wave-'+i+')');
  const origin=available[i];
  flight.setAttribute('d','M'+pt(origin)+' L'+pt([split,height+12]));
- stage.removeAttribute('data-flight');void field.getBoundingClientRect();stage.setAttribute('data-flight','');
- transitionId=setTimeout(()=>{stage.removeAttribute('data-flight');reveal(panel,panel,{animated:true,focus:true})},315);
+ void field.getBoundingClientRect();
+ stage.setAttribute('data-flight','');
+ const selected={finish(animated=true){
+  if(pendingFlight!==selected)return;
+  cancelFlight();reveal(panel,panel,{animated,focus:true});
+ }};
+ pendingFlight=selected;
+ const anim=flight.getAnimations?.().find(a=>a.animationName==='exit-light');
+ const timing=anim?.effect?.getComputedTiming();const ms=timing?.endTime;
+ selected.timer=setTimeout(()=>selected.finish(),Number.isFinite(ms)?Math.min(ms+130,1400):850);
+ anim?.finished.then(()=>selected.finish(),()=>{});
 }
 function resolve(){
- clearTimeout(transitionId);stage.removeAttribute('data-flight');
+ cancelFlight();
  let id;try{id=decodeURIComponent(location.hash.slice(1))}catch{id=''}
  const t=document.getElementById(id==='writing'?'broadcast':id);
  const panel=t?.closest('.lens-panel');
@@ -164,13 +178,13 @@ function resolve(){
 }
 function close(){
  const prev=ports.find(p=>p.hash==='#'+active?.id);
- clearTimeout(transitionId);stage.removeAttribute('data-flight');hidePanels();active=null;
+ cancelFlight();hidePanels();active=null;
  if(location.hash)history.pushState(null,'',location.pathname+location.search);
  stage.scrollIntoView({behavior:'instant'});if(prev)prev.focus({preventScroll:true});
 }
 $$('.back-to-lens').forEach(a=>a.addEventListener('click',e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();close()}));
 $('.lens-header .brand')?.addEventListener('click',e=>{if(!active||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();close()});
 window.addEventListener('hashchange',resolve);window.addEventListener('popstate',resolve);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&active&&!document.querySelector('dialog[open]'))close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(active||pendingFlight)&&!document.querySelector('dialog[open]'))close()});
 const ready=()=>{if(location.hash)setTimeout(resolve,100);else resolve()};
 ready();

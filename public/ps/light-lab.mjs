@@ -20,7 +20,6 @@ export function installLightLab({stage, ports, wavelengths, quiet, say, select, 
  for(const [key,en,zh] of [['wave','Wave','波动'],['particle','Photon','光子']]){
   const b=make('button','mode-key');b.type='button';b.dataset.mode=key;tag(b,en,zh);sw.append(b);
  }
- const matrixKey=make('button','matrix-key');matrixKey.type='button';tag(matrixKey,'Matrix','矩阵');sw.append(matrixKey);
  caption.append(sw);
  const detector=make('button','spectral-detector');detector.type='button';detector.setAttribute('aria-expanded','false');detector.setAttribute('aria-controls','spectrum-loupe');
  detector.innerHTML='<svg viewBox="0 0 18 24" aria-hidden="true"><path d="M12 1H4v22h8M6 5h2m-2 7h4m-4 7h2" fill="none" stroke="currentColor" stroke-width="1"/></svg>';
@@ -34,8 +33,8 @@ export function installLightLab({stage, ports, wavelengths, quiet, say, select, 
   a.addEventListener('click',()=>select(i));a.addEventListener('focus',()=>highlight(i));a.addEventListener('pointerenter',()=>highlight(i));
  });
  stage.append(loupe);
- let mode='wave', background=true,data=null,last=0,elapsed=0,frame=0,onScreen=true,px=-1,gust=0,pending=false,columns=[];
- try{background=localStorage.getItem('pic-spin-matrix')!=='0';mode=localStorage.getItem('pic-spin-observation')==='particle'?'particle':'wave'}catch{}
+ let mode='wave',data=null,last=0,elapsed=0,frame=0,onScreen=true,px=-1,gust=0,pending=false,columns=[];
+ try{mode=localStorage.getItem('pic-spin-observation')==='particle'?'particle':'wave'}catch{}
  const palette=['#ff7879','#ffab67','#ffde83','#a7f2a6','#71e4e0','#8db5ff','#c297fc'];
  const glyphs='01+−·';
  function sizeCanvas(c,ctx){
@@ -48,15 +47,15 @@ export function installLightLab({stage, ports, wavelengths, quiet, say, select, 
   sizeCanvas(matrix,bg);sizeCanvas(sampling,fg);
   if(resized)columns=Array.from({length:Math.ceil(data.w/27)},(_,i)=>({x:i*27+8,y:((i*83+13)%Math.max(data.h,1)),v:19+i%6*4}));
   const first=model.targets[0],last=model.targets.at(-1);if(!first||!last)return;
-  detector.style.setProperty('--detect-x',first[0]+15+'px');
+  detector.style.setProperty('--detect-x',first[0]-26+'px');
   detector.style.setProperty('--detect-y',((first[1]+last[1])/2)+'px');
-  detector.style.setProperty('--detect-h',Math.max(46,last[1]-first[1]+24)+'px');
+  detector.style.setProperty('--detect-h',Math.max(46,38)+'px');
   draw(0);start();
  }
  function matrixFrame(dt){
   if(!bg)return;
   const {w,h}=data;bg.clearRect(0,0,w,h);
-  if(!background||quiet())return;
+  if(quiet())return;
   bg.font='11px ui-monospace, monospace';bg.textAlign='center';
   for(const [i,c] of columns.entries()){
    const push=Math.exp(-((c.x-px)*(c.x-px))/8200)*gust*93;
@@ -125,10 +124,10 @@ export function installLightLab({stage, ports, wavelengths, quiet, say, select, 
  function dismiss(){pending=false;loupe.hidden=true;detector.setAttribute('aria-expanded','false')}
  function sync(){
   const chinese=document.documentElement.lang.startsWith('zh');
-  stage.dataset.lightMode=mode;stage.toggleAttribute('data-matrix',background&&!quiet());
+  stage.dataset.lightMode=mode;stage.toggleAttribute('data-matrix',!quiet());
   for(const b of [...sw.children]){
    b.textContent=chinese?b.dataset.zh:b.dataset.en;
-   b.setAttribute('aria-pressed',String(b===matrixKey?background:b.dataset.mode===mode));
+   b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
   }
   hint.textContent=chinese?hint.dataset.zh:hint.dataset.en;
   scale.textContent=chinese?scale.dataset.zh:scale.dataset.en;
@@ -142,8 +141,7 @@ export function installLightLab({stage, ports, wavelengths, quiet, say, select, 
  detector.addEventListener('click',()=>{if(pending){dismiss();return}pending=true;loupe.hidden=false;detector.setAttribute('aria-expanded','true')});
  stage.addEventListener('keydown',e=>{if(e.key==='Escape'&&pending){dismiss();detector.focus()}});
  sw.addEventListener('click',e=>{
-  if(e.target===matrixKey){background=!background;try{localStorage.setItem('pic-spin-matrix',background?'1':'0')}catch{}}
-  else if(e.target.dataset.mode){mode=e.target.dataset.mode;try{localStorage.setItem('pic-spin-observation',mode)}catch{}}
+  if(e.target.dataset.mode){mode=e.target.dataset.mode;try{localStorage.setItem('pic-spin-observation',mode)}catch{}}
   sync();
  });
  stage.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;px=e.clientX-stage.getBoundingClientRect().left;gust=Math.min(1.4,gust+.19)},{passive:true});

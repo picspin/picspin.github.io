@@ -116,3 +116,28 @@ body #main>#projects.lens-panel .hotel-project{background:#111b2e;border-color:#
 @keyframes bench-reveal{from{opacity:.13;transform:translateY(21px) scale(.992,.986)}to{opacity:1;transform:none}}
 html[data-prism-quiet] #main>.lens-panel[data-animate]{animation:none!important}
 @media(max-width:700px){.lens-stage{--glass-size:clamp(164px,51vw,254px)}.spectral-detector{width:24px}.lens-caption{gap:.68rem .48rem}.lens-caption>span{width:100%}.lens-scale{font-size:.60rem}.lens-foot{top:calc(var(--mount-y) + min(14vh,105px))}.lens-post{height:min(15vh,109px)}}
+/* Seven resolved colors, with generous text hit areas kept separate from glass. */
+.optic-bench{--mount-y:calc(50% + var(--glass-size)*.29)}
+.beam-port{display:flex;align-items:center;left:var(--port-x);top:var(--port-y);width:clamp(92px,14vw,173px);height:31px;gap:.59rem;transform:translate(-3px,-50%);border-radius:5px;font-size:.83rem;cursor:pointer}
+.beam-port .port-light{flex:0 0 6px;width:6px;height:6px;opacity:.91}
+.beam-port .port-label{position:static;opacity:1;transform:none;border:0;background:transparent;padding:.17rem .2rem;color:#e3ecfa;font-size:inherit;white-space:normal;text-shadow:0 1px 7px #02060b}
+.beam-port:is(:hover,:focus-visible,[aria-expanded=true]){background:color-mix(in srgb,var(--beam) 17%,#0b1425)}
+.spectral-detector{opacity:.72;transform:translate(-2px,-50%)}.spectral-detector svg{width:16px;height:25px}
+.lens-header .header-blog{margin-inline-start:auto;margin-inline-end:12px;color:#cfe0f7;text-decoration:none;font:600 .8rem system-ui,sans-serif;display:inline-block;padding:.38rem .6rem;border-radius:7px}
+.lens-header .header-blog:is(:hover,:focus-visible){background:#22354d}
+.gallery-portfolio{margin:1.35rem 0 0;background:#0d1729;border:1px solid #344662;border-radius:12px;padding:.8rem}
+.gallery-portfolio figcaption{position:static;margin:.3rem .45rem .55rem;color:#bfd1ea;font:600 .84rem system-ui,sans-serif}
+.personal-gallery{display:grid;grid-auto-flow:column;grid-auto-columns:46%;gap:.55rem;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:.3rem;color-scheme:dark}
+.personal-gallery figure{margin:0;display:grid;grid-template-rows:1fr auto;overflow:hidden;border-radius:8px;scroll-snap-align:start;background:#16243a}
+.personal-gallery img{width:100%;height:clamp(200px,29vw,310px);object-fit:cover}
+.personal-gallery figure:nth-child(1) img{object-position:center 68%}.personal-gallery figure:nth-child(2) img{object-position:center 36%}
+.personal-gallery figure figcaption{padding:.12rem .24rem;margin:.28rem .34rem;font-weight:400}
+.content-hub{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.66rem,2vw,1.25rem)}
+.channel-editorial{display:flex;flex-direction:column;background:#101b2e;min-width:0;border:1px solid #3d5670;border-radius:12px;overflow:hidden}
+.channel-editorial img{width:100%;height:auto;aspect-ratio:1.65;object-fit:cover;display:block;background:#11223a}
+.channel-editorial>div{padding:clamp(.85rem,2vw,1.6rem)}
+.channel-editorial h3{margin:.35rem 0;font-size:clamp(1.22rem,2.35vw,1.88rem)}
+.channel-editorial p{color:#b9cae1;margin:.4rem 0}.channel-editorial .links{margin-top:.85rem}
+.channel-editorial #wechat-status{color:#ace8d9;font-size:.84rem}
+@media(max-width:740px){.content-hub{grid-template-columns:1fr}.channel-editorial{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr)}.channel-editorial img{height:100%;aspect-ratio:auto}}
+@media(max-width:480px){.content-hub .channel-editorial{display:flex}.channel-editorial img{height:auto;aspect-ratio:1.9}.personal-gallery{grid-auto-columns:81%}.beam-port{height:32px;font-size:.72rem;gap:.36rem;min-width:92px}.lens-header .header-blog{margin-right:7px}}

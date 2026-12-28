@@ -8,16 +8,13 @@ test('normal incidence is unrefracted; oblique incidence follows Snell’s law',
  close(g[1],.5/1.5);close(dot(g,g),1);
  assert.equal(refract([.5,Math.sqrt(3)/2,0],[-1,0,0],1.5,1),null);
 });
-test('seven rays refract at both surfaces and blue focuses closer than red',()=>{
- const rays=wavelengths.map(nm=>trace(nm,{yawAngle:0,rollAngle:0,impact:.54}));
- assert.ok(rays.every(r=>r.entry[0]<0&&r.exit[0]>0&&r.direction[0]>0&&r.direction[1]<0));
- const focus=r=>r.exit[0]-r.exit[1]*r.direction[0]/r.direction[1];
- assert.ok(focus(rays[6])<focus(rays[0]));
- assert.ok(glassIndex(420)>glassIndex(650));
-});
-test('full pointer tilt envelope keeps all seven beams transmissive',()=>{
- for(let y=.19;y<=.67;y+=.08)for(let r=-.22;r<=.07;r+=.05){
-  const rays=wavelengths.map(nm=>trace(nm,{yawAngle:y,rollAngle:r}));
-  assert.ok(rays.every(a=>a&&a.direction[0]>.5));
+test('prism transmits ordered wavelengths through two side faces across the drag envelope',()=>{
+ for(let i=0;i<=24;i++)for(let j=0;j<=24;j++){
+  const opts={yawAngle:.15+.31*i/24,rollAngle:-.13+.155*j/24};
+  const rays=wavelengths.map(nm=>trace(nm,opts));
+  assert.ok(rays.every(r=>r && r.faces.join(',')==='2,1'&&r.direction[0]>.5&&r.direction[1]<0));
+  const slopes=rays.map(r=>-r.direction[1]/r.direction[0]);
+  assert.ok(slopes.every((x,k)=>!k||x>slopes[k-1]));
  }
+ assert.ok(glassIndex(420)>glassIndex(650));
 });

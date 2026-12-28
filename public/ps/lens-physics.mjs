@@ -1,30 +1,29 @@
-// An ideal double-convex lens: the intersection of two spheres of radius R.
-export const R=2.50, C=2.25, projection=1.30;
+// A homogeneous triangular prism, extruded into depth. These five half-spaces
+// are also the geometry of the WebGL glass, so rotation moves both together.
+export const projection=1.16;
 export const wavelengths=[650,610,575,535,500,460,420];
 export const glassIndex=nm=>1.6020+.01150/(nm/1000)**2;
 const add=(a,b)=>a.map((x,i)=>x+b[i]), sub=(a,b)=>a.map((x,i)=>x-b[i]), mul=(a,k)=>a.map(x=>x*k);
 export const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
 const unit=a=>mul(a,1/Math.sqrt(dot(a,a)));
-const plus=[C,0,0], minus=[-C,0,0];
+const vertices=[[-.56,-.67,0],[.56,-.67,0],[0,.78,0]];
+export const planes=vertices.map((a,i)=>{const b=vertices[(i+1)%3], n=unit([b[1]-a[1],a[0]-b[0],0]);return [...n,dot(a,n)]}).concat([[0,0,1,.49],[0,0,-1,.49]]);
 function yaw([x,y,z],a){return [x*Math.cos(a)-z*Math.sin(a),y,x*Math.sin(a)+z*Math.cos(a)]}
 function roll([x,y,z],a){return [x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a),z]}
 const toWorld=(p,y,r)=>roll(yaw(p,y),r);
 const toLocal=(p,y,r)=>yaw(roll(p,-r),-y);
-function interval(p,d,o){
- const q=sub(p,o), b=dot(q,d), h=b*b-dot(q,q)+R*R;
- if(h<0)return null;
- const s=Math.sqrt(h);return [-b-s,-b+s];
-}
 function boundary(p,d){
- const a=interval(p,d,plus),b=interval(p,d,minus);
- if(!a||!b)return null;
- const low=Math.max(a[0],b[0]), high=Math.min(a[1],b[1]);
- if(high<Math.max(0,low))return null;
- const entering=low>1e-7;
- const distance=entering?low:high;
- const center=entering?(a[0]>b[0]?plus:minus):(a[1]<b[1]?plus:minus);
- const point=add(p,mul(d,distance));
- return {point,normal:unit(sub(point,center))};
+ let lo=-Infinity,hi=Infinity,en,ex,frontIndex=-1,backIndex=-1;
+ for(let i=0;i<planes.length;i++){
+   const p4=planes[i], n=p4.slice(0,3),u=dot(n,d),q=p4[3]-dot(n,p);
+   if(Math.abs(u)<1e-9){if(q<0)return null;continue;}
+   const t=q/u;
+   if(u<0&&t>lo){lo=t;en=n;frontIndex=i}
+   if(u>0&&t<hi){hi=t;ex=n;backIndex=i}
+ }
+ if(hi<Math.max(0,lo))return null;
+ const entering=lo>1e-7;
+ return {point:add(p,mul(d,entering?lo:hi)),normal:entering?en:ex,index:entering?frontIndex:backIndex};
 }
 export function refract(i,normal,n1,n2){
  const n=dot(i,normal)>0?mul(normal,-1):normal;
@@ -32,14 +31,11 @@ export function refract(i,normal,n1,n2){
  const disc=1-eta*eta*(1-cosine*cosine);
  return disc<0?null:unit(add(mul(i,eta),mul(n,eta*cosine-Math.sqrt(disc))));
 }
-export function trace(nm,{yawAngle=.43,rollAngle=-.10,impact=.54}={}){
+export function trace(nm,{yawAngle=.29,rollAngle=.02,impact=.27}={}){
  const p=toLocal([-3.5,impact,0],yawAngle,rollAngle), d=toLocal([1,0,0],yawAngle,rollAngle);
  const hit=boundary(p,d);if(!hit)return null;
  const n=glassIndex(nm), inside=refract(d,hit.normal,1,n);if(!inside)return null;
  const out=boundary(add(hit.point,mul(inside,.00002)),inside);if(!out)return null;
  const away=refract(inside,out.normal,n,1);if(!away)return null;
- return {
-  entry:toWorld(hit.point,yawAngle,rollAngle),exit:toWorld(out.point,yawAngle,rollAngle),
-  direction:toWorld(away,yawAngle,rollAngle),index:n
- };
+ return {entry:toWorld(hit.point,yawAngle,rollAngle),exit:toWorld(out.point,yawAngle,rollAngle),direction:toWorld(away,yawAngle,rollAngle),index:n,faces:[hit.index,out.index]};
 }
