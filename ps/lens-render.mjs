@@ -16,11 +16,11 @@ vec2 roots(vec3 o,vec3 d,vec3 c){
  float k=sqrt(e);return vec2(-b-k,-b+k);
 }
 vec3 studio(vec3 v){
- float bars=pow(max(0.,dot(v,normalize(vec3(-.44,.76,.58)))),20.);
- float soft=pow(max(0.,dot(v,normalize(vec3(.58,.42,.57)))),5.);
- float edge=pow(max(0.,dot(v,normalize(vec3(.2,-.8,-.4)))),10.);
- float g=1.-smoothstep(.035,.095,abs(v.y+.19*v.x-.12));
- return vec3(.028,.057,.10)+vec3(.61,.79,.97)*bars+vec3(.16,.47,.68)*soft+vec3(.36,.17,.66)*edge+vec3(.07,.23,.24)*g;
+ float key=pow(max(0.,dot(v,normalize(vec3(-.61,.62,.48)))),44.);
+ float fill=pow(max(0.,dot(v,normalize(vec3(.68,.29,.60)))),18.);
+ float hair=pow(max(0.,dot(v,normalize(vec3(.32,-.76,-.48)))),52.);
+ float horizons=1.-smoothstep(.008,.044,abs(v.y+.14*v.x+.15));
+ return vec3(.016,.025,.040)+vec3(1.0,.84,.67)*key*1.65+vec3(.66,.84,1.)*fill*.74+vec3(1.,.75,.49)*hair+vec3(.21,.28,.34)*horizons;
 }
 void main(){
  vec2 uv=(gl_FragCoord.xy/shape*2.-1.)*extent;
@@ -30,25 +30,25 @@ void main(){
  float lo=max(a.x,b.x),hi=min(a.y,b.y);
  if(lo>hi){pixel=vec4(0.);return;}
  vec3 hit=o+d*lo, n=normalize(hit-(a.x>b.x?ca:cb));
- vec3 inside=refract(d,n,1./1.519);
+ vec3 inside=refract(d,n,1./1.642);
  vec3 p=hit+.0001*inside;
  vec2 aa=roots(p,inside,ca),bb=roots(p,inside,cb);
  float travel=min(aa.y,bb.y);
  vec3 back=p+inside*travel, backN=normalize(back-(aa.y<bb.y?ca:cb));
- vec3 outRay=refract(inside,-backN,1.519);
+ vec3 outRay=refract(inside,-backN,1.642);
  float cosine=max(dot(-d,n),0.);
- float F=.042+.958*pow(1.-cosine,5.);
- vec3 reflections=studio(global(reflect(d,n)));
+ float F=.059+.941*pow(1.-cosine,5.);
+ vec3 front=studio(global(reflect(d,n)));
  vec3 transmitted=studio(global(length(outRay)>.01?outRay:reflect(inside,-backN)));
- float margin=clamp((hi-lo)*22.,0.,1.);
- float ring=exp(-abs(length(hit-cb)-R)*28.)+exp(-abs(length(hit-ca)-R)*28.);
- float strip=pow(max(0.,dot(global(n),normalize(vec3(-.43,.63,.66)))),15.);
- float glint=pow(max(0.,dot(global(backN),normalize(vec3(.38,-.49,-.77)))),27.);
- vec3 tint=vec3(.042,.12,.20)*exp(-travel*.27);
- vec3 rgb=transmitted*vec3(.38,.69,.84)*(1.-F)+ reflections*(.48+F)+tint+
- vec3(.21,.47,.73)*(strip*.59+glint*.65)+vec3(.22,.57,.84)*pow(1.-cosine,3.)+
- vec3(.048,.17,.27)*ring+vec3(.12,.25,.42)*(1.-margin);
- pixel=vec4(min(rgb,vec3(1.)),mix(.58,.98,smoothstep(.18,.88,F+strip*.37))*smoothstep(0.,.048,hi-lo));
+ float edge=smoothstep(.68,1.,1.-cosine), thin=(1.-smoothstep(0.,.14,hi-lo));
+ float groove=exp(-abs(length(hit-(a.x>b.x?cb:ca))-R)*71.);
+ float shoulder=pow(max(0.,dot(global(backN),normalize(vec3(-.21,-.55,-.81)))),38.);
+ vec3 sharp=vec3(.94,.91,.84)*thin*.52 + vec3(.45,.54,.62)*groove*.30;
+ vec3 glints=front*(.22+.78*F) + transmitted*.21+sharp+vec3(1.,.81,.62)*shoulder*.32;
+ float illumination=clamp(max(glints.r,max(glints.g,glints.b)),0.,1.);
+ vec3 rgb=pow(clamp(glints+vec3(.11,.14,.17),0.,1.),vec3(.82));
+ float alpha=clamp(.08+.63*illumination+.41*edge+.23*thin,.09,.98);
+ pixel=vec4(rgb,alpha*smoothstep(0.,.035,hi-lo));
 }
 `;
 export function startRenderer(canvas){

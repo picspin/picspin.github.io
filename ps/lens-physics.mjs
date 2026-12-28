@@ -1,7 +1,7 @@
 // An ideal double-convex lens: the intersection of two spheres of radius R.
-export const R=1.60, C=.98, projection=1.48;
+export const R=2.50, C=2.25, projection=1.30;
 export const wavelengths=[650,610,575,535,500,460,420];
-export const glassIndex=nm=>1.5046+.00420/(nm/1000)**2;
+export const glassIndex=nm=>1.6020+.01150/(nm/1000)**2;
 const add=(a,b)=>a.map((x,i)=>x+b[i]), sub=(a,b)=>a.map((x,i)=>x-b[i]), mul=(a,k)=>a.map(x=>x*k);
 export const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
 const unit=a=>mul(a,1/Math.sqrt(dot(a,a)));
