@@ -9,7 +9,7 @@ import path from 'node:path';
 import {once} from 'node:events';
 const chrome=[process.env.CHROME_BIN,'/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium-browser','/usr/bin/chromium'].find(x=>x&&existsSync(x));
 const delay=n=>new Promise(r=>setTimeout(r,n));
-test('browser: bench, straight rays, Matrix motion, wave/photon switch and mobile detector', {timeout:42000,skip: !chrome&&!process.env.CI}, async t=>{
+test('browser: bench, straight rays, Matrix motion, wave/photon switch and mobile detector', {timeout:68000,skip: !chrome&&!process.env.CI}, async t=>{
  assert.ok(chrome,'Browser CI requires runner Chrome');
  const home=(await readFile('src/home.html','utf8')).replaceAll('__BASE__','');
  const root=path.resolve('public');
@@ -24,14 +24,15 @@ test('browser: bench, straight rays, Matrix motion, wave/photon switch and mobil
  }).listen(0,'127.0.0.1');
  t.after(()=>{app.closeAllConnections();app.close()});await once(app,'listening');
  const profile=await mkdtemp(path.join(tmpdir(),'picspin-'));
- const browser=spawn(chrome,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+ const browser=spawn(chrome,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank','--disable-background-networking','--disable-component-update','--no-first-run'],{stdio:['ignore','ignore','pipe']});
+ let startup='';browser.stderr.on('data',chunk=>{startup=(startup+chunk.toString()).slice(-1800)});
  browser.on('error',()=>{});
  t.after(()=>{browser.kill();void rm(profile,{recursive:true,force:true}).catch(()=>{})});
  let port=0;
- for(let i=0;i<44;i++){
+ for(let i=0;i<136;i++){
   try{port=Number((await readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);break}catch{await delay(180)}
  }
- assert.ok(port,'Chrome exposed CDP');
+ assert.ok(port,'Chrome exposed CDP: '+startup);
  const pages=await (await fetch('http://127.0.0.1:'+port+'/json')).json();
  const ws=new WebSocket(pages.find(o=>o.type==='page').webSocketDebuggerUrl);
  await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject});
