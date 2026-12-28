@@ -1,11 +1,13 @@
 import {trace,wavelengths,projection} from './lens-physics.mjs';
 import {startRenderer} from './lens-render.mjs';
+import {installLightLab} from './light-lab.mjs';
 const $=(s,root=document)=>root.querySelector(s), $$=(s,root=document)=>[...root.querySelectorAll(s)];
 const html=document.documentElement,stage=$('#spectrum'), field=$('#ray-field'), rays=$('#dispersion');
 const canvas=$('#lens-gl'),housing=$('.glass-housing'), grab=$('.lens-grab');
 const incoming=$('#incoming'), halo=$('#incoming-halo'), gradient=$('#white-in'), flight=$('#selection-flight');
 const ports=$$('.beam-port'), panels=$$('.lens-panel'), reduce=matchMedia('(prefers-reduced-motion: reduce)');
-const motion=$('#lens-motion'), violet=ports.length-1;
+const motion=$('#lens-motion');
+let lab;
 const say=(en,zh)=>html.lang.startsWith('zh')?zh:en;
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 let renderer, width=0,height=0,split=0,phaseId,transitionId,active=null,hot=-1,drag=null,available=[];
@@ -22,6 +24,7 @@ function motionState(){
  html.toggleAttribute('data-prism-quiet',quiet());
  motion.setAttribute('aria-pressed',String(!quiet()));
  $('output',motion).textContent=quiet()?say('OFF','关'):say('ON','开');
+ lab?.sync();
 }
 motion.addEventListener('click',()=>{manual=!manual;try{localStorage.setItem('pic-spin-optics-off',manual?'1':'0')}catch{}motionState()});
 reduce.addEventListener('change',motionState);
@@ -45,45 +48,43 @@ const groups=ports.map((port,i)=>{
  return {g,paths};
 });
 flight.setAttribute('pathLength','1');
-let yaw=.43,roll=-.10,targetYaw=yaw,targetRoll=roll;
+let yaw=.27,roll=-.055,targetYaw=yaw,targetRoll=roll;
 const pxy=(p,k)=>[width*.5+p[0]*k,height*.5-p[1]*k];
 const pt=p=>p.map(x=>x.toFixed(2)).join(' ');
+const mobAtt=w=>w<680?58:Math.min(124,w*.085);
 function paint(){
  if(width<1||height<1)return;
  renderer?.(yaw,roll);
  if(!renderer) $('.glass-fallback',housing).style.transform='rotate('+roll+'rad) scaleX('+(.78+yaw*.6)+')';
  const k=housing.getBoundingClientRect().width/(2*projection);
- const mobile=width<680;
- const xend=width*(mobile?.86:.81);
- const half=clamp(height*(mobile?.234:.276),105,mobile?155:215);
- const paths=wavelengths.map(nm=>trace(nm,{yawAngle:yaw,rollAngle:roll}));
- const entries=paths.map(r=>r?pxy(r.entry,k):[width*.43,height*.43]);
- const input=entries[3], start=[width*.045,input[1]];
+ const mobile=width<680, xend=width*(mobile?.875:.89);
+ const paths=wavelengths.map(nm=>trace(nm,{yawAngle:yaw,rollAngle:roll,impact:.33}));
+ const entries=paths.map(r=>r?pxy(r.entry,k):[width*.47,height*.46]);
+ const input=entries[3], start=[0,input[1]];
  const insideExit=paths[3]?pxy(paths[3].exit,k):input;
  for(const line of [incoming,halo])line.setAttribute('d','M'+pt(start)+' L'+pt(input)+' L'+pt(insideExit));
  gradient.setAttribute('x1',start[0]);gradient.setAttribute('y1',start[1]);gradient.setAttribute('x2',insideExit[0]);gradient.setAttribute('y2',insideExit[1]);
- const ticks=paths.map((r,i)=>{
-   if(!r)return {exit:[width*.59,height*.45],sample:[width*.64,height*.48],entry:entries[i]};
-   const exit=pxy(r.exit,k);
-   const look=.69;
-   const sample=pxy(r.exit.map((v,j)=>v+r.direction[j]*look),k);
-   return {entry:entries[i],exit,sample};
+ const result=paths.map((r,i)=>{
+   const slope=r?-r.direction[1]/r.direction[0]:.17;
+   const exit=r?pxy(r.exit,k):insideExit;
+   return {entry:entries[i],exit,slope,physicalY:exit[1]+slope*(xend-exit[0]),index:r?.index??1.64};
  });
- const high=ticks[0].sample[1], low=ticks[violet].sample[1];
- available=ticks.map(({exit,sample},i)=>{
-  // Small physical angle differences are exaggerated only after the sampling plane.
-  const linear=(1-2*i/violet), denom=low-high;
-  const measured=Math.abs(denom)>.01?(1-2*(sample[1]-high)/denom):linear;
-  const spread=.84*linear+.16*measured;
-  const yend=height*.49-spread*half;
-  const point=[xend,yend], sx=Math.min(xend-13,sample[0]);
-  const distance=xend-sx, cue1=[sx+distance*.31,sample[1]+(sample[1]-exit[1])*.18];
-  const cue2=[sx+distance*.62,yend];
-  const d='M'+pt(exit)+' L'+pt([sx,sample[1]])+' C'+pt(cue1)+' '+pt(cue2)+' '+pt(point);
+ const center=result[3].slope;
+ const span=Math.max(.002,result.at(-1).slope-result[0].slope);
+ const spread=mobAtt(width);
+ const magnification=clamp(spread/(Math.max(40,xend-insideExit[0])*span),1,27);
+ available=result.map(({entry,exit,slope,physicalY,index},i)=>{
+  // The unscaled direction is retained for the lab. Display magnifies only
+  // the *angular difference* around the green ray; each ray is still straight.
+  const visibleSlope=center+(slope-center)*magnification;
+  const point=[xend,exit[1]+(xend-exit[0])*visibleSlope];
+  const d='M'+pt(exit)+' L'+pt(point);
   groups[i].paths.forEach(path=>path.setAttribute('d',d));
-  ports[i].style.setProperty('--port-x',xend+'px');ports[i].style.setProperty('--port-y',yend+'px');
+  ports[i].style.setProperty('--port-x',xend+'px');ports[i].style.setProperty('--port-y',point[1]+'px');
   return point;
  });
+ lab?.update({w:width,h:height,start,input,insideExit,results:result,targets:available});
+
  split=xend;
 }
 function resize(){
@@ -96,17 +97,18 @@ function refocus(){
  if(Math.abs(targetYaw-yaw)+Math.abs(targetRoll-roll)>.004)phaseId=requestAnimationFrame(refocus);
 }
 function tilt(y,r){
- targetYaw=clamp(y,.20,.66);targetRoll=clamp(r,-.22,.07);
+ targetYaw=clamp(y,.15,.56);targetRoll=clamp(r,-.17,.10);
  if(!phaseId)phaseId=requestAnimationFrame(refocus);
 }
 grab.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,yaw:targetYaw,roll:targetRoll};grab.setPointerCapture(e.pointerId)});
 grab.addEventListener('pointermove',e=>{if(drag)tilt(drag.yaw+(e.clientX-drag.x)*.004,drag.roll+(e.clientY-drag.y)*.003)});
 for(const name of ['pointerup','pointercancel','lostpointercapture'])grab.addEventListener(name,()=>{drag=null});
 grab.addEventListener('keydown',e=>{
- const dir={ArrowLeft:[-.06,0],ArrowRight:[.06,0],ArrowUp:[0,-.047],ArrowDown:[0,.047],Home:[.43-targetYaw,-.1-targetRoll]}[e.key];
+ const dir={ArrowLeft:[-.06,0],ArrowRight:[.06,0],ArrowUp:[0,-.047],ArrowDown:[0,.047],Home:[.27-targetYaw,-.055-targetRoll]}[e.key];
  if(dir){e.preventDefault();tilt(targetYaw+dir[0],targetRoll+dir[1])}
 });
 if('ResizeObserver' in window)new ResizeObserver(resize).observe(stage);else window.addEventListener('resize',resize,{passive:true});
+lab=installLightLab({stage,ports,wavelengths,quiet,say,select,highlight});
 resize();
 function highlight(i){
  hot=i;stage.toggleAttribute('data-hot',i>=0);
@@ -139,6 +141,7 @@ function reveal(panel,to,{animated=false,focus=false}={}){
 }
 function select(i){
  const port=ports[i],panel=$(port.hash);
+ lab?.dismiss();
  if(!panel)return;
  clearTimeout(transitionId);
  if(location.hash!==port.hash)history.pushState(null,'',port.hash);
@@ -146,9 +149,9 @@ function select(i){
  highlight(i);
  stage.style.setProperty('--chosen','var(--wave-'+i+')');
  const origin=available[i];
- flight.setAttribute('d','M'+pt(origin)+' C'+pt([origin[0]+36,origin[1]+24])+' '+pt([split,height*.87])+' '+pt([split,height+12]));
+ flight.setAttribute('d','M'+pt(origin)+' L'+pt([split,height+12]));
  stage.removeAttribute('data-flight');void field.getBoundingClientRect();stage.setAttribute('data-flight','');
- transitionId=setTimeout(()=>{stage.removeAttribute('data-flight');reveal(panel,panel,{animated:true,focus:true})},245);
+ transitionId=setTimeout(()=>{stage.removeAttribute('data-flight');reveal(panel,panel,{animated:true,focus:true})},315);
 }
 function resolve(){
  clearTimeout(transitionId);stage.removeAttribute('data-flight');
