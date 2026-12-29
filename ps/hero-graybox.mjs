@@ -1,6 +1,6 @@
 import * as T from './vendor/three-r180/three.module.min.js';
 import {initialHero,transition} from './hero-state.mjs?v=a1';
-import {station,heightAt,triangle,prismScale} from './hero-geometry.mjs?v=a1';
+import {station,heightAt,triangle,prismScale} from './hero-geometry.mjs?v=a2';
 import {currentMoon,tone} from './lunar-dive.mjs?v=hero3d-a1';
 const matVertex='varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}';
 const gray=`
@@ -22,6 +22,8 @@ void main(){
  if(det>0.&&near>0.)base+=moonGray(normalize(wp+near*ray))*(.32+.53*fres);
  gl_FragColor=vec4(base,1.);
 }`;
+const colors=['#ff746b','#ffa65e','#f9d875','#96e8a6','#6edfed','#80aaff','#c4a4ff'];
+const svgNS='http://www.w3.org/2000/svg';
 const presets={new:[0,0,-1],q1:[1,0,0],full:[0,0,1],q3:[-1,0,0]}, phases=Object.keys(presets);
 const v=a=>new T.Vector3(...a),up=new T.Vector3(0,1,0);
 const clamp=(x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x));
@@ -45,23 +47,31 @@ export function mountGraybox(stage,params=new URLSearchParams(location.search)){
  mount.add(prism,rim);mount.scale.setScalar(prismScale);
  const key=new T.DirectionalLight('#eef6ff',2.5);
  scene.add(new T.AmbientLight('#a8bede',1.5),key);
- const sphere=new T.Mesh(new T.SphereGeometry(.0021,14,10),new T.MeshBasicMaterial({color:'#fff0cd'}));sphere.name='Surface entry point';scene.add(sphere);
+ const sphere=new T.Mesh(new T.SphereGeometry(.0010,14,10),new T.MeshBasicMaterial({color:'#fff0cd'}));sphere.name='Surface entry point';scene.add(sphere);
  const lineGeo=new T.BufferGeometry(),buf=new T.Float32BufferAttribute(new Float32Array(6),3);
  lineGeo.setAttribute('position',buf);
  const line=new T.Line(lineGeo,new T.LineBasicMaterial({color:'#ffe6b5'}));line.name='Solar ray (illustrative)';line.frustumCulled=false;scene.add(line);
- const contact=new T.Mesh(new T.CylinderGeometry(.036,.042,.002,36),new T.MeshLambertMaterial({color:'#637081'}));
+ const shaft=new T.Mesh(new T.CylinderGeometry(.00040,.00040,1,10),new T.MeshBasicMaterial({color:'#fff3d3',transparent:true,opacity:0,depthWrite:false}));
+ shaft.name='Solar ray aperture';scene.add(shaft);
+ const contact=new T.Mesh(new T.CylinderGeometry(.020,.022,.002,36),new T.MeshLambertMaterial({color:'#3b4659'}));
  grayMoon.add(contact);
- const labelGroup=new T.Group();scene.add(labelGroup);
+ const opticalLines=colors.map((color,i)=>{
+  const pos=new T.Float32BufferAttribute(new Float32Array(9),3),g=new T.BufferGeometry();g.setAttribute('position',pos);
+  const mat=new T.LineBasicMaterial({color,transparent:true});
+  const mesh=new T.Line(g,mat);mesh.name='Dispersed optical ray '+i;mesh.frustumCulled=false;scene.add(mesh);
+  return {pos,mesh,mat};
+ });
  let pPhase=phases.includes(params.get('phase'))?params.get('phase'):'now';
  let current=station(lunarSun(pPhase)), lastStation=null, state={...initialHero},previous=0,frame=0,visible=true,displayed=0,paused=false,sound,playing=false,disposed=false;
  const panels=[...document.querySelectorAll('.lens-panel')], panelFor=id=> document.getElementById(id==='writing'?'broadcast':id)?.closest('.lens-panel');
  const q=s=>container.querySelector(s);
  const container=document.createElement('div');container.className='hero3d';
  container.innerHTML=`
- <div class="hero3d__viewport" role="img" aria-label="Continuous camera from the ocean to a lunar prism"></div>
+ <div class="hero3d__viewport" role="group" tabindex="0" aria-label="Moon: arrow keys adjust light"></div>
  <div class="hero3d__title"></div>
  <label class="hero3d__phase"><span></span> <select id="hero-light">
- <option value="now"></option><option value="new"></option><option value="q1"></option><option value="full"></option><option value="q3"></option></select></label>
+ <option value="now"></option><option value="new"></option><option value="q1"></option><option value="full"></option><option value="q3"></option><option value="manual"></option></select></label>
+ <svg class="hero3d__fan" aria-hidden="true" preserveAspectRatio="none"></svg>
  <nav class="hero3d__links" aria-label="Portfolio" hidden></nav>
  <div class="hero3d__toolbar">
   <label for="hero-p"><span>p</span><input id="hero-p" type="range" min="0" max="1" step=".001" value="0"><output id="hero-p-number">0.00</output></label>
@@ -69,27 +79,40 @@ export function mountGraybox(stage,params=new URLSearchParams(location.search)){
   <p class="hero3d__hint"></p>
  </div>`;
  const viewport=q('.hero3d__viewport'), slider=q('#hero-p'), phase=q('#hero-light'), links=q('.hero3d__links');
- const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./hero-graybox.css?v=a1',import.meta.url);
+ const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./hero-graybox.css?v=a2',import.meta.url);
  document.head.append(style);stage.classList.add('hero3d-enabled');stage.append(container);
  viewport.append(renderer.domElement);renderer.domElement.setAttribute('aria-hidden','true');
- document.querySelectorAll('.beam-port').forEach(link=>{
-  const a=document.createElement('a');a.href=link.hash;const name=link.querySelector('.port-label');a.dataset.en=name.dataset.en;a.dataset.zh=name.dataset.zh;links.append(a);
+ const fan=q('.hero3d__fan');
+ const channels=[...document.querySelectorAll('.beam-port')].map((link,i)=>{
+  const a=document.createElement('a');a.href=link.hash;const name=link.querySelector('.port-label');a.dataset.en=name.dataset.en;a.dataset.zh=name.dataset.zh;
+  a.setAttribute('aria-controls',link.hash.slice(1));a.style.setProperty('--ray',colors[i]);
+  const caption=document.createElement('span'), wave=document.createElement('small');
+  a.append(wave,caption);links.append(a);
+  const path=document.createElementNS(svgNS,'path'),band=document.createElementNS(svgNS,'path'); 
+  for(const el of [band,path]){el.style.setProperty('--ray',colors[i]);fan.append(el);}
+  path.classList.add('hero3d__beam');band.classList.add('hero3d__band');
+  const highlight=on=>{path.classList.toggle('hot',on);band.classList.toggle('hot',on)};
+  for(const mode of ['pointerenter','focus'])a.addEventListener(mode,()=>highlight(true));
+  for(const mode of ['pointerleave','blur'])a.addEventListener(mode,()=>highlight(false));
+  return {a,wave,caption,path,band};
  });
  const pref=matchMedia('(prefers-reduced-motion: reduce)');
  const look=new T.Object3D(),q1=new T.Quaternion(),q2=new T.Quaternion(),axis=new T.Quaternion(),identity=new T.Quaternion();
  const view0=new T.Vector3(),m=new T.Matrix4(),p=new T.Vector3(),beamScreen=new T.Vector3(),edgeScreen=new T.Vector3();
  function localize(){
   const zh=document.documentElement.lang.startsWith('zh'),words=(s,en,z)=>q(s).textContent=zh?z:en;
-  words('.hero3d__title','Lunar descent / graybox','月面下潜 / 灰盒');
+  words('.hero3d__title','Lunar descent / optical preview','月面下潜 / 光学预览');
   words('.hero3d__phase span','Light','光照');
-  ['Now','New Moon','First quarter','Full Moon','Last quarter'].forEach((s,i)=>phase.options[i].textContent=zh?['此刻','新月','上弦','满月','下弦'][i]:s);
+  ['Now','New Moon','First quarter','Full Moon','Last quarter','Manual'].forEach((s,i)=>phase.options[i].textContent=zh?['此刻','新月','上弦','满月','下弦','手动'][i]:s);
   const down=state.target>.5 || state.p>=.99;
   words('#hero-go',down?'Ascend':'Dive',down?'返回海上':'下潜月面');
   words('#hero-stop',paused?'Resume':'Pause',paused?'继续':'暂停');
   words('#hero-sound',playing?'Sound on':'Sound off',playing?'声音开':'声音关');
-  words('.hero3d__hint','Drag p, pinch or double-click. Solar ray and still-water reflection are illustrative.','可拖动 p、双指缩放或双击。光束与平静水面倒影为示意。');
+  const orbit=state.phase==='orbit';
+  words('.hero3d__hint',orbit?'Drag the Moon or use arrow keys to aim sunlight. Pinch or double-click to dive.':'Optical rays are illustrative; dispersion is widened toward the cards.',orbit?'拖动月面调光，也可用方向键。双指缩放或双击下潜。':'光路为示意；靠近卡片处的色散被放大。');
+  viewport.setAttribute('aria-label',zh?'月面：用方向键调光，双击下潜':'Moon: arrow keys adjust light; double-click to dive');
+  for(let i=0;i<channels.length;i++){const {a,caption,wave}=channels[i];caption.textContent=zh?a.dataset.zh:a.dataset.en;wave.textContent=current.rays[i].nm+' nm';}
   slider.setAttribute('aria-label',zh?'镜头进度':'Camera progress');
-  for(const a of links.children)a.textContent=zh?a.dataset.zh:a.dataset.en;
  }
  function setupStation(s){
   if(lastStation===s)return;lastStation=s;
@@ -98,7 +121,14 @@ export function mountGraybox(stage,params=new URLSearchParams(location.search)){
   contact.position.copy(v(s.normal).multiplyScalar(1.0008));contact.quaternion.setFromUnitVectors(up,v(s.normal));
   const marker=mount.localToWorld(v(s.entryLocal));
   sphere.position.copy(marker);
+  shaft.position.copy(marker).addScaledVector(light.value,.48);
+  shaft.quaternion.setFromUnitVectors(up,light.value);shaft.scale.y=.96;
   buf.setXYZ(0,...s.source);buf.setXYZ(1,...s.entry);buf.needsUpdate=true;
+  s.rays.forEach((r,i)=>{
+   const pos=opticalLines[i].pos;pos.setXYZ(0,...s.entry);pos.setXYZ(1,...r.exit);pos.setXYZ(2,...v(r.exit).addScaledVector(v(r.direction),.016).toArray());pos.needsUpdate=true;
+  });
+  container.dataset.light=s.light.map(x=>x.toFixed(5)).join(',');
+ 
  }
  function draw(){
   if(!visible||document.hidden||disposed)return;
@@ -114,23 +144,31 @@ export function mountGraybox(stage,params=new URLSearchParams(location.search)){
   // reflected moon has room below the horizon, rather than adding a second disk.
   const initialDepth=aspect<.7?7.56:7.17;
   view0.set(0,-1.448,initialDepth).normalize();
-  const height=heightAt(progress,Math.hypot(1.448,initialDepth)-1,.086);
+  const height=heightAt(progress,Math.hypot(1.448,initialDepth)-1,aspect<.8?.205:.127);
   const terminal=v(st.normal).multiplyScalar(1.086).addScaledVector(v(st.matrix[2]),.14).addScaledVector(v(st.matrix[0]),.025).normalize();
   axis.setFromUnitVectors(view0,terminal);
   p.copy(view0).applyQuaternion(q1.copy(identity).slerp(axis,smooth(.12,.93,progress)));
   camera.position.copy(p.multiplyScalar(1+height));
   camera.near=Math.max(.0017,height*.022);camera.updateProjectionMatrix();
   look.position.copy(camera.position);look.up.copy(up);look.lookAt(0,-.785,0);q1.copy(look.quaternion);
-  look.lookAt(v(st.center).addScaledVector(v(st.matrix[0]),-.008));q2.copy(look.quaternion);
+  const target=v(st.center).addScaledVector(v(st.rays[3].direction),aspect<.8?.019:.028);
+  const forward=target.clone().sub(camera.position).normalize();
+  const right=v(st.rays[3].direction).addScaledVector(forward,-forward.dot(v(st.rays[3].direction))).normalize();
+  look.up.copy(right.cross(forward));
+  look.lookAt(target);q2.copy(look.quaternion);
   // Object3D looks +Z; a camera looks -Z. Use the native camera look-at convention.
   const flip=new T.Quaternion().setFromAxisAngle(up,Math.PI);
   camera.quaternion.copy(q1.slerp(q2,smooth(.045,.60,progress))).multiply(flip);
   camera.updateMatrixWorld();
+  const intensity=smooth(.70,.93,progress);
+  opticalLines.forEach(({mat,mesh})=>{mesh.visible=intensity>0;mat.opacity=intensity*.85;});
+  shaft.material.opacity=smooth(.34,.70,progress);shaft.visible=shaft.material.opacity>0;
   renderer.render(scene,camera);
+  updateSpectrum(st,progress,W,H);
   const dx=displayed=progress;container.style.setProperty('--debug-dock',String(smooth(.025,.19,progress)));
   slider.value=String(dx);q('#hero-p-number').textContent=dx.toFixed(2);
   phase.disabled=progress>.002;
-  links.hidden=progress<.985;
+  viewport.classList.toggle('hero3d__viewport--aim',state.phase==='orbit');
   const entry=mount.localToWorld(v(st.entryLocal));
   edgeScreen.copy(entry).project(camera);
   beamScreen.set(buf.getX(1),buf.getY(1),buf.getZ(1)).project(camera);
@@ -138,6 +176,43 @@ export function mountGraybox(stage,params=new URLSearchParams(location.search)){
   container.dataset.p=String(progress);container.dataset.height=String(height);container.dataset.frame=String(renderer.info.render.frame);
   container.dataset.state=state.phase;
  }
+ function updateSpectrum(st,progress,W,H){
+  const gain=pref.matches?Number(progress>.85):smooth(.80,1,progress);
+  const shown=gain>.001;
+  fan.style.opacity=String(gain);links.style.opacity=String(gain);links.hidden=!shown;
+  links.inert=progress<.95;
+  if(!shown)return;
+  fan.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const cw=links.firstElementChild.offsetWidth;
+  const farX=W-cw-(W<680?15:Math.min(56,W*.045));
+  const compact=H<580,top=compact?118:Math.max(118,H*.21),bottom=compact?H-25:Math.min(H-116,H*.80),gap=(bottom-top)/6;
+  const pos=u=>[(u.x+1)*W/2,(1-u.y)*H/2];
+  st.rays.forEach((r,i)=>{
+   const out=v(r.exit),dir=v(r.direction),head=out.clone().addScaledVector(dir,W<680?.013:.016);
+   const [ex,ey]=pos(out.project(camera)),[hx,hy]=pos(head.project(camera));
+   const y0=top+i*gap,tx=hx+(farX-hx)*gain,ty=hy+(y0-hy)*gain;
+   const w=(tx-hx),end=gap*.24*gain;
+   const path=`M ${ex},${ey} L ${hx},${hy} C ${hx+w*.28},${hy} ${tx-w*.35},${ty} ${tx},${ty}`;
+   const {a,path:core,band}=channels[i];core.setAttribute('d',path);
+   band.setAttribute('d',`M ${hx},${hy} C ${hx+w*.30},${hy} ${tx-w*.34},${ty-end*.9} ${tx},${ty-end} L ${tx},${ty+end} C ${tx-w*.34},${ty+end*.9} ${hx+w*.30},${hy} ${hx},${hy} Z`);
+   a.style.left=tx+'px';a.style.top=ty+'px';
+  });
+ }
+ function tune(from,dx,dy){
+  const y=Math.asin(clamp(from[1],-1,1));
+  const yaw=Math.atan2(from[0],from[2])+dx, pitch=clamp(y+dy,-1.22,1.22),c=Math.cos(pitch);
+  current=station([c*Math.sin(yaw),Math.sin(pitch),c*Math.cos(yaw)]);
+  pPhase=phase.value='manual';sound?.tint((current.light[2]+1)*.5);draw();
+ }
+ const manual=()=>state.phase==='orbit'&&!state.station;
+ const overMoon=(x,y)=>{
+  const b=viewport.getBoundingClientRect(),cen=new T.Vector3().project(camera),ed=new T.Vector3(1,0,0).project(camera);
+  return Math.hypot((x-b.left)-(1+cen.x)*b.width/2,(y-b.top)-(1-cen.y)*b.height/2)<(ed.x-cen.x)*b.width*.51;
+ };
+ viewport.addEventListener('keydown',e=>{
+  const n={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowUp:[0,.12],ArrowDown:[0,-.12]}[e.key];
+  if(n&&manual()){e.preventDefault();tune(current.light,...n);}
+ });
  function tick(t){
   frame=0;if(disposed||!visible||document.hidden||paused)return;
   if(!previous)previous=t;
@@ -182,7 +257,7 @@ export function mountGraybox(stage,params=new URLSearchParams(location.search)){
  });
  q('#hero-go').addEventListener('click',goOrBack);
  q('#hero-stop').addEventListener('click',()=>{paused=!paused;localize();if(!paused)kick()});
- phase.value=pPhase;phase.addEventListener('change',()=>{pPhase=phase.value;current=station(lunarSun(pPhase));draw()});
+ phase.value=pPhase;phase.addEventListener('change',()=>{pPhase=phase.value;if(pPhase!=='manual')current=station(lunarSun(pPhase));sound?.tint((current.light[2]+1)*.5);draw()});
  q('#hero-sound').addEventListener('click',async()=>{
   try{sound??=tone();if(!sound)return;if(playing){sound.stop();playing=false}else{sound.tint((current.light[2]+1)*.5);await sound.start();playing=true}}catch{playing=false}
   q('#hero-sound').setAttribute('aria-pressed',String(playing));localize();
@@ -194,18 +269,31 @@ export function mountGraybox(stage,params=new URLSearchParams(location.search)){
   if(np>.90&&d>0)travel(1);else if(np<.095&&d<0)travel(0);
   else{if(np>0&&!location.hash)history.pushState(null,'','#spectrum');event({type:'SCRUB',p:np});}
  },{passive:false});
- let pinch=null;const points=new Map();
+ let pinch=null,drag=null;const points=new Map();
  const distance=()=>{const [a,b]=[...points.values()];return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0};
- viewport.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;points.set(e.pointerId,{x:e.clientX,y:e.clientY});viewport.setPointerCapture(e.pointerId);
-  if(points.size===2)pinch={start:distance(),p:state.p};});
- viewport.addEventListener('pointermove',e=>{if(!points.has(e.pointerId))return;points.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ viewport.addEventListener('pointerdown',e=>{
+  if(e.button!==0)return;
+  if(e.pointerType==='touch')points.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(points.size===2){pinch={start:Math.max(distance(),1),p:state.p};drag=null;}
+  else if(manual()&&overMoon(e.clientX,e.clientY))drag={id:e.pointerId,x:e.clientX,y:e.clientY,light:current.light};
+  if(points.has(e.pointerId)||drag)viewport.setPointerCapture(e.pointerId);
+ });
+ viewport.addEventListener('pointermove',e=>{
+  if(points.has(e.pointerId))points.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pinch&&points.size===2){const np=clamp(pinch.p+.67*Math.log(Math.max(.18,distance()/pinch.start)));
    if(np>.89&&pinch.p<.89){pinch=null;travel(1)}else if(np<.08&&pinch.p>.08){pinch=null;travel(0)}else{
     if(np>0&&!location.hash)history.pushState(null,'','#spectrum');event({type:'SCRUB',p:np});
    }
+  }else if(drag?.id===e.pointerId&&manual()){
+   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+   if(Math.hypot(dx,dy)>3){const speed=7/Math.min(viewport.clientWidth,viewport.clientHeight);tune(drag.light,dx*speed,-dy*speed);}
   }
  });
- for(const e of ['pointerup','pointercancel','lostpointercapture'])viewport.addEventListener(e,v0=>{points.delete(v0.pointerId);pinch=null;});
+ for(const e of ['pointerup','pointercancel','lostpointercapture'])viewport.addEventListener(e,ev=>{
+  const wasTouch=points.delete(ev.pointerId);
+  if(wasTouch)pinch=null;
+  if(drag?.id===ev.pointerId)drag=null;
+ });
  links.addEventListener('click',e=>{const a=e.target.closest('a');if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();history.pushState(null,'',a.hash);showPanel(panelFor(a.hash.slice(1)),undefined,true);});
  for(const a of document.querySelectorAll('.back-to-lens'))a.addEventListener('click',e=>{if(disposed||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();history.pushState(null,'','#spectrum');showPanel(null);event({type:'TRAVEL',to:1,instant:true});scrollStage();});
  window.addEventListener('popstate',()=>{if(!disposed)resolve()});window.addEventListener('hashchange',()=>{if(!disposed)resolve()});
