@@ -1,0 +1,113 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {createServer} from 'node:http';
+import {existsSync} from 'node:fs';
+import {readFile,writeFile,mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {once} from 'node:events';
+const chrome=[process.env.CHROME_BIN,'/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium-browser','/usr/bin/chromium'].find(x=>x&&existsSync(x));
+const delay=n=>new Promise(r=>setTimeout(r,n));
+test('browser: tidal bay, prism target and underwater blog', {timeout:210000,skip: !chrome&&!process.env.CI}, async t=>{
+ assert.ok(chrome,'Browser CI requires runner Chrome');
+ const home=(await readFile('src/home.html','utf8')).replaceAll('__BASE__','');
+ const root=path.resolve('public');
+ const types={'.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp'};
+ const app=createServer(async(req,res)=>{
+  if(new URL(req.url,'http://127.0.0.1').pathname==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(home);return}
+  const pathname=new URL(req.url,'http://127.0.0.1').pathname;
+  if(pathname==='/feed.json'){const payload=process.env.QA_FEED?JSON.parse(await readFile(process.env.QA_FEED,'utf8')):{items:[{title:'Fixture',url:'/blog/field-notes/'}]};
+ for(const item of payload.items)item.url=new URL(item.url,'https://picspin.github.io').pathname;
+ res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify(payload));}
+
+  const p=path.resolve(root,'.'+pathname);
+  if(!p.startsWith(root+path.sep)){res.writeHead(404);return res.end()}
+  try{const bytes=await readFile(p);res.writeHead(200,{'Content-Type':types[path.extname(p)]||'application/octet-stream'});res.end(bytes)}
+  catch{res.writeHead(404);res.end()}
+ }).listen(0,'127.0.0.1');
+ t.after(()=>{app.closeAllConnections();app.close()});await once(app,'listening');
+ const profile=await mkdtemp(path.join(tmpdir(),'picspin-'));
+ const browser=spawn(chrome,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank','--disable-background-networking','--disable-component-update','--no-first-run'],{stdio:['ignore','ignore','pipe']});
+ let startup='';browser.stderr.on('data',chunk=>{startup=(startup+chunk.toString()).slice(-1800)});
+ browser.on('error',()=>{});
+ t.after(()=>{browser.kill();void rm(profile,{recursive:true,force:true}).catch(()=>{})});
+ let port=0;
+ for(let i=0;i<136;i++){
+  try{port=Number((await readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);break}catch{await delay(180)}
+ }
+ assert.ok(port,'Chrome exposed CDP: '+startup);
+ const pages=await (await fetch('http://127.0.0.1:'+port+'/json')).json();
+ const ws=new WebSocket(pages.find(o=>o.type==='page').webSocketDebuggerUrl);
+ await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject});
+ t.after(()=>ws.close());
+ let id=0;const pending=new Map,errors=[],shaderErrors=[];
+ ws.onmessage=e=>{const m=JSON.parse(e.data),p=pending.get(m.id);if(p){pending.delete(m.id);m.error?p[1](m.error):p[0](m.result)}else if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);
+ else if(m.method==='Runtime.consoleAPICalled'&&m.params.type==='error'){
+ const message=m.params.args.map(a=>a.value??a.description).join(' ');
+ if(/shader error|VALIDATE_STATUS|ShaderMaterial/i.test(message))shaderErrors.push(message);
+ }
+ else if(m.method==='Log.entryAdded'&&/shader error|VALIDATE_STATUS|ShaderMaterial/i.test(m.params.entry.text))shaderErrors.push(m.params.entry.text);};
+ const c=(method,params={})=>new Promise((r,j)=>{const n=++id;pending.set(n,[r,j]);ws.send(JSON.stringify({id:n,method,params}))});
+ const ev=async expression=>{const r=await c('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});assert.equal(r.exceptionDetails,undefined,JSON.stringify(r.exceptionDetails));return r.result.value};
+ const confirm=async (expression,ms=14000)=>{const deadline=Date.now()+ms;do{if(await ev(expression))return;await delay(100)}while(Date.now()<deadline);assert.fail(expression+' '+JSON.stringify(await ev("({...document.querySelector('.hero3d')?.dataset})")))};
+
+ await c('Runtime.enable');await c('Page.enable');await c('Log.enable');
+ const wide=process.env.QA_DESKTOP==='1';
+ await c('Emulation.setDeviceMetricsOverride',{width:wide?(process.env.QA_COMPACT?920:1360):390,height:process.env.QA_COMPACT?690:844,deviceScaleFactor:1,mobile:!wide});
+ await c('Emulation.setTouchEmulationEnabled',{enabled:!wide});
+ const url='http://127.0.0.1:'+app.address().port+'/?ocean=1&phase=q1';
+ await c('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+ await c('Page.navigate',{url});
+ const attr=k=>ev("document.querySelector('.hero3d')?.dataset."+k);
+ const shot=async label=>{if(process.env.QA_SCREENSHOT){const {data}=await c('Page.captureScreenshot',{format:'png'});await writeFile(process.env.QA_SCREENSHOT+'-'+label+'.png',Buffer.from(data,'base64'));}};
+ await confirm("document.querySelector('.hero3d')?.dataset.p==='0'");
+ assert.ok(+await attr('tideRange')<.40);
+ await shot('orbit');
+ await c('Emulation.setEmulatedMedia',{features:[]});
+ const initialLevel=await attr('waterLevel');
+ await confirm("document.querySelector('.hero3d').dataset.waterLevel!=="+JSON.stringify(initialLevel));
+ await c('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+ await delay(100);
+ const stillLevel=await attr('waterLevel');
+ await delay(150);assert.equal(await attr('waterLevel'),stillLevel,'reduced motion freezes the tide');
+
+ // Pull from the sea, far enough to enter the s=-1 route instead of reloading.
+ const [x,y,h]=await ev(`(()=>{const b=document.querySelector('.hero3d__viewport').getBoundingClientRect();return [b.x+b.width*.71,b.y+b.height*.64,b.height]})()`);
+ if(!wide){
+  const pt=(yy)=>[{x,y:yy,id:1}];
+  await c('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:pt(y)});
+  await c('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:pt(y+h*.26)});
+  assert.ok(+await attr('p')<-.15);
+  await c('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ }else{
+  await c('Input.dispatchMouseEvent',{type:'mouseWheel',x,y,deltaX:0,deltaY:150});
+ }
+ await confirm("document.querySelector('.hero3d')?.dataset.p==='-1' && location.hash==='#sea-blog'");
+ await confirm("document.querySelector('.hero3d__sea-items a')?.getAttribute('href')==='/blog/field-notes/'");
+ assert.equal(await ev("document.querySelector('.hero3d__sea-index').getAttribute('href')"),'/blog/');
+ await shot('blog');
+ await ev("history.back()");await confirm("!location.hash && document.querySelector('.hero3d').dataset.p==='0'");
+ await c('Page.navigate',{url:url+'&debug=1'});
+ await confirm("document.querySelector('.hero3d')?.dataset.entryScreen");
+ const setPhase=p=>ev("(e=>{e.value='"+p+"';e.dispatchEvent(new Event('change'))})(document.querySelector('#hero-light'))");
+ for(const phase of ['full','new']){await setPhase(phase);assert.equal(+await attr('tideRange'),1);}
+ await setPhase('q1');
+ const hit=(await attr('entryScreen')).split(',').map(Number);
+ const [left,top]=await ev("(()=>{const b=document.querySelector('.hero3d__viewport').getBoundingClientRect();return [b.left,b.top]})()");
+ const [ex,ey]=[hit[0]+left,hit[1]+top];
+ if(wide){
+  await c('Input.dispatchMouseEvent',{type:'mousePressed',x:ex,y:ey,button:'left',buttons:1,clickCount:2});
+  await c('Input.dispatchMouseEvent',{type:'mouseReleased',x:ex,y:ey,button:'left',clickCount:2});
+ }else{
+  const p=()=>[{x:ex,y:ey,id:1}];
+  for(let i=0;i<2;i++){
+   await c('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:p()});
+   await c('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  }
+ }
+ await confirm("document.querySelector('.hero3d')?.dataset.p==='1'");
+ assert.ok(Number(await attr('entryError'))<.001);
+ assert.equal(await ev("document.querySelectorAll('.hero3d__links a:not([hidden])').length"),7);
+ assert.deepEqual(errors,[]);assert.deepEqual(shaderErrors,[]);
+});

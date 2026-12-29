@@ -88,3 +88,18 @@
 }
 .hero3d:not([data-debug])[data-spectrum-ready] .hero3d__hint{max-width:min(240px,60vw);line-height:1.35}
 .hero3d:not([data-debug]) .hero3d__observation{top:76px;right:clamp(12px,3.2vw,47px)}
+.hero3d__sea-door,.hero3d__tide-note{display:none}
+.hero3d[data-ocean-orbit] .hero3d__sea-door,.hero3d[data-ocean-orbit] .hero3d__tide-note{display:block;position:absolute;z-index:4}
+.hero3d__sea-door{left:50%;bottom:clamp(80px,13vh,142px);transform:translateX(-50%);border:1px solid #9cb9cb55;border-radius:999px;padding:.65rem .94rem;background:#122d3b99;color:#e1f0f5;font:550 .79rem system-ui;text-decoration:none;white-space:nowrap}
+.hero3d__sea-door:is(:hover,:focus-visible){background:#284d61;color:white}
+.hero3d__tide-note{right:clamp(12px,3.2vw,47px);bottom:max(20px,env(safe-area-inset-bottom));font:500 .65rem system-ui;color:#b4c8d2;pointer-events:none}
+.hero3d__sea-blog:not([hidden]){position:absolute;z-index:4;left:50%;width:min(490px,calc(100% - 36px));top:clamp(135px,34%,310px);max-height:53%;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;transform:translate(-50%,calc(60px * (1 - var(--surfacing,0))));opacity:var(--surfacing,0);padding:5px;color:#e9f5fa}
+.hero3d__sea-kicker{font:650 .65rem system-ui;letter-spacing:.16em;color:#b7d7e7}
+.hero3d__sea-copy h2{margin:.27rem 0 .7rem;font:500 clamp(1.7rem,4vw,2.9rem) Georgia,serif}
+.hero3d__sea-items{display:grid;gap:.45rem;margin:0 .2rem .8rem 0}
+.hero3d__sea-items a{display:grid;gap:.27rem;padding:.78rem .88rem;background:#0e2636db;border:1px solid #5c8ca774;border-radius:8px;color:#eff8fa;text-decoration:none;transition:transform .46s ease;transform:translateY(calc(32px * (1 - var(--surfacing,0))))}
+.hero3d__sea-items a:nth-child(2){transform:translateY(calc(54px * (1 - var(--surfacing,0))))}
+.hero3d__sea-items a:hover{background:#183b4e}
+.hero3d__sea-items a span{font:400 .78rem/1.5 system-ui;color:#b5d2df}
+.hero3d__sea-index{color:#d8ecf6;font:600 .78rem system-ui}
+@media(prefers-reduced-motion:reduce){.hero3d__sea-items a{transition:none}}
