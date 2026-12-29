@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {initialHero,transition} from '../public/ps/hero-state.mjs';
+import {station,dot,heightAt} from '../public/ps/hero-geometry.mjs';
+import {trace,traceRay,planes,wavelengths} from '../public/ps/lens-physics.mjs';
+const travel=(s,to)=>transition(s,{type:'TRAVEL',to,station:{locked:true}});
+const step=s=>transition(s,{type:'STEP',dt:1/60});
+test('closed-form critical damping reaches the end and can reverse without resetting velocity',()=>{
+ let s=travel(initialHero,1),prev=0;
+ for(let i=0;i<42;i++){s=step(s);assert.ok(s.p>=prev&&s.p<=1);prev=s.p;}
+ const velocity=s.v;
+ s=travel(s,0);assert.equal(s.phase,'ascending');assert.equal(s.v,velocity);assert.ok(s.station.locked);
+ for(let i=0;i<210;i++){s=step(s);assert.ok(s.p>=0&&s.p<=1);}
+ assert.equal(s.phase,'orbit');assert.equal(s.station,null);
+});
+test('crossing between the two destinations goes through sea level; panel and immediate modes are explicit',()=>{
+ let s=transition(initialHero,{type:'TRAVEL',to:1,instant:true});assert.equal(s.phase,'surface');
+ s=transition(s,{type:'PANEL',id:'lab'});assert.equal(s.phase,'panelOpen');
+ s=travel(s,-1);assert.equal(s.target,0);
+ let zero=false;for(let i=0;i<330;i++){s=step(s);zero||=s.p===0;}
+ assert.ok(zero);assert.equal(s.phase,'underwater');
+ assert.equal(transition(s,{type:'RETURN',instant:true}).phase,'orbit');
+});
+test('four canonical phases maintain 20° solar elevation and physical entry',()=>{
+ for(const light of [[0,0,1],[0,0,-1],[1,0,0],[-1,0,0],[0,1,0]]){
+  const s=station(light);
+  assert.ok(Math.abs((dot(s.normal,s.light)-Math.sin(Math.PI/9)))<1e-10);
+  const dir=s.source.map((u,i)=>(u-s.entry[i])/5.7);
+  assert.ok(dot(dir,s.light)>.999999999);
+  assert.ok(planes.some(face=>Math.abs(dot(face.slice(0,3),s.entryLocal)-face[3])<1e-8));
+  assert.ok(s.center.every(Number.isFinite));
+ }
+ assert.equal(heightAt(.5,4,.25),1);
+});
+test('arbitrary ray path agrees with legacy reference in local coordinates, and rejects invalid origins',()=>{
+ for(const n of wavelengths)assert.deepEqual(traceRay(n,[-3.5,.27,0],[1,0,0]).entry,trace(n,{yawAngle:0,rollAngle:0}).entry);
+ assert.equal(traceRay(520,[0,0,0],[1,0,0]),null);
+ assert.equal(traceRay(520,[-4,0,0],[0,0,0]),null);
+ assert.equal(traceRay(520,[-4,0,0],[-1,0,0]),null);
+ assert.ok(traceRay(520,[-4,.1,.08],[1,.025,.01]));
+});

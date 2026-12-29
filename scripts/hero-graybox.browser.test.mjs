@@ -1,0 +1,102 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {createServer} from 'node:http';
+import {existsSync} from 'node:fs';
+import {readFile,writeFile,mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {once} from 'node:events';
+const chrome=[process.env.CHROME_BIN,'/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium-browser','/usr/bin/chromium'].find(x=>x&&existsSync(x));
+const delay=n=>new Promise(r=>setTimeout(r,n));
+test('browser: graybox camera, four solar phases, scene continuity, deep link, history and fallback', {timeout:120000,skip: !chrome&&!process.env.CI}, async t=>{
+ assert.ok(chrome,'Browser CI requires runner Chrome');
+ const home=(await readFile('src/home.html','utf8')).replaceAll('__BASE__','');
+ const root=path.resolve('public');
+ const types={'.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp'};
+ const app=createServer(async(req,res)=>{
+  if(new URL(req.url,'http://127.0.0.1').pathname==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(home);return}
+  const pathname=new URL(req.url,'http://127.0.0.1').pathname;
+  const p=path.resolve(root,'.'+pathname);
+  if(!p.startsWith(root+path.sep)){res.writeHead(404);return res.end()}
+  try{const bytes=await readFile(p);res.writeHead(200,{'Content-Type':types[path.extname(p)]||'application/octet-stream'});res.end(bytes)}
+  catch{res.writeHead(404);res.end()}
+ }).listen(0,'127.0.0.1');
+ t.after(()=>{app.closeAllConnections();app.close()});await once(app,'listening');
+ const profile=await mkdtemp(path.join(tmpdir(),'picspin-'));
+ const browser=spawn(chrome,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank','--disable-background-networking','--disable-component-update','--no-first-run'],{stdio:['ignore','ignore','pipe']});
+ let startup='';browser.stderr.on('data',chunk=>{startup=(startup+chunk.toString()).slice(-1800)});
+ browser.on('error',()=>{});
+ t.after(()=>{browser.kill();void rm(profile,{recursive:true,force:true}).catch(()=>{})});
+ let port=0;
+ for(let i=0;i<136;i++){
+  try{port=Number((await readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);break}catch{await delay(180)}
+ }
+ assert.ok(port,'Chrome exposed CDP: '+startup);
+ const pages=await (await fetch('http://127.0.0.1:'+port+'/json')).json();
+ const ws=new WebSocket(pages.find(o=>o.type==='page').webSocketDebuggerUrl);
+ await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject});
+ t.after(()=>ws.close());
+ let id=0;const pending=new Map,errors=[];
+ ws.onmessage=e=>{const m=JSON.parse(e.data),p=pending.get(m.id);if(p){pending.delete(m.id);m.error?p[1](m.error):p[0](m.result)}else if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text)};
+ const c=(method,params={})=>new Promise((r,j)=>{const n=++id;pending.set(n,[r,j]);ws.send(JSON.stringify({id:n,method,params}))});
+ const ev=async expression=>{const r=await c('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});assert.equal(r.exceptionDetails,undefined,JSON.stringify(r.exceptionDetails));return r.result.value};
+ const confirm=async expression=>{for(let i=0;i<65;i++){if(await ev(expression))return;await delay(100)}assert.fail(expression)};
+
+ await c('Runtime.enable');await c('Page.enable');
+ const wide=process.env.QA_DESKTOP==='1';
+ await c('Emulation.setDeviceMetricsOverride',{width:wide?1360:390,height:844,deviceScaleFactor:1,mobile:!wide});
+ await c('Emulation.setTouchEmulationEnabled',{enabled:!wide});
+ const url='http://127.0.0.1:'+app.address().port+'/?hero=3d';
+ await c('Page.navigate',{url});
+ const attr=k=>ev("document.querySelector('.hero3d')?.dataset."+k);
+ await confirm("document.querySelector('.hero3d')?.dataset.p==='0'");
+ assert.equal(await ev("document.querySelectorAll('#spectrum canvas').length"),4,'one active renderer; legacy canvases remain inert markup');
+ assert.equal(await ev("document.querySelectorAll('.hero3d canvas').length"),1);
+ const scrub=x=>ev("(e=>{e.value="+x+"; e.dispatchEvent(new Event('input'))})(document.querySelector('#hero-p'))");
+ const phase=value=>ev("(e=>{e.value='"+value+"';e.dispatchEvent(new Event('change'))})(document.querySelector('#hero-light'))");
+ const shot=async label=>{if(process.env.QA_SCREENSHOT){const {data}=await c('Page.captureScreenshot',{format:'png'});await writeFile(process.env.QA_SCREENSHOT+'-'+label+'.png',Buffer.from(data,'base64'));}};
+ let maxError=0;
+ for(const scene of ['q1','new','full','q3']){
+  await scrub(0);await phase(scene);
+  for(const value of [0,.25,.5,.75,1,.75,.5,.25,0]){
+   await scrub(value);
+   assert.ok(Math.abs(Number(await attr('p'))-value)<1e-7);
+   const err=Number(await attr('entryError'));
+   maxError=Math.max(maxError,err);assert.ok(err<1,scene+' '+value+': '+err);
+   if(scene==='q1'&&[0,.25,.5,.75,1].includes(value))await shot('p'+(value*100));
+  }
+ }
+ console.log('Maximum light-entry alignment error:', maxError.toFixed(6),'CSS px');
+ await scrub(0);await phase('now');
+ const [cx,cy]=await ev("(()=>{const b=document.querySelector('.hero3d__viewport').getBoundingClientRect();return [b.x+b.width/2,b.y+b.height*.37]})()");
+ if(wide){
+  await c('Input.dispatchMouseEvent',{type:'mousePressed',x:cx,y:cy,button:'left',clickCount:2});
+  await c('Input.dispatchMouseEvent',{type:'mouseReleased',x:cx,y:cy,button:'left',clickCount:2});
+ }else{
+  const pts=d=>[{x:cx-d,y:cy,id:1},{x:cx+d,y:cy,id:2}];
+  await c('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:pts(22)});
+  await c('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:pts(96)});
+  await c('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ }
+ await confirm("Number(document.querySelector('.hero3d').dataset.p)>.12");
+ await ev("Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))");
+ const frozen=await attr('frame');await delay(135);assert.equal(await attr('frame'),frozen);
+ await ev("delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))");
+ await confirm("document.querySelector('.hero3d').dataset.state==='surface'");
+ assert.equal(await ev("location.hash"),'#spectrum');
+ await ev("document.querySelector('.hero3d__links a[href=\"#projects\"]').click()");
+ await confirm("document.querySelector('#projects').hasAttribute('data-open')");
+ await ev("history.back()");await confirm("!document.querySelector('#projects').hasAttribute('data-open') && location.hash==='#spectrum'");
+ await ev("history.back()");await confirm("!location.hash && Number(document.querySelector('.hero3d').dataset.p)<.02");
+ await c('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+ await delay(100);await ev("document.querySelector('#hero-go').click()");
+ assert.equal(await attr('p'),'1');
+ await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");assert.equal(await attr('p'),'0');
+ await confirm("document.querySelector('.hero3d').dataset.state==='orbit'");
+ assert.deepEqual(errors,[]);
+ await c('Page.addScriptToEvaluateOnNewDocument',{source:`const original=HTMLCanvasElement.prototype.getContext;
+ HTMLCanvasElement.prototype.getContext=function(type,...args){ if(type==='webgl2')return null;return original.call(this,type,...args);};`});
+ await c('Page.navigate',{url:url+'&fallback=1'});
+ await confirm("document.querySelector('#spectrum')?.dataset.act==='moon' && !document.querySelector('.hero3d')");
+});

@@ -1,0 +1,25 @@
+#spectrum.hero3d-enabled{overscroll-behavior:contain}
+.hero3d-enabled>#lunar-act,.hero3d-enabled>#prism-act{visibility:hidden}
+.hero3d{position:absolute;inset:0;z-index:6;isolation:isolate;color:#e5ebf0;background:#080b13}
+.hero3d__viewport{position:absolute;inset:0;touch-action:none;cursor:zoom-in}
+.hero3d__viewport canvas{display:block;width:100%;height:100%}
+.hero3d__title,.hero3d__toolbar,.hero3d__phase,.hero3d__links{position:absolute;z-index:1}
+.hero3d__title{top:76px;left:clamp(12px,3.2vw,47px);font:550 12px system-ui;color:#bac6d2;pointer-events:none}
+.hero3d__phase{top:75px;right:clamp(12px,3.2vw,47px);margin:0;color:#c6d1dc;font:500 .75rem system-ui}
+.hero3d__phase select,.hero3d button,.hero3d__links a{border:1px solid #536170;background:#121b26ed;color:#e5ebf0;border-radius:6px;padding:.38rem .59rem;font:600 .74rem system-ui;min-height:34px}
+.hero3d button{cursor:pointer}
+.hero3d button:focus-visible,.hero3d a:focus-visible,.hero3d input:focus-visible,.hero3d select:focus-visible{outline:2px solid #e9debb;outline-offset:3px}
+.hero3d__toolbar{display:grid;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(540px,calc(100% - 28px));grid-template-columns:1fr auto;gap:6px 12px;padding:11px 12px;background:#0d151fdc;border:1px solid #5a697544;border-radius:12px;font:500 .72rem system-ui}
+.hero3d__toolbar label{display:flex;align-items:center;gap:7px}
+.hero3d__toolbar input{width:100%;min-width:40px;accent-color:#adbfce;touch-action:pan-y}
+.hero3d__toolbar output{min-width:4ch;color:#bac6d2;font:500 .72rem ui-monospace,monospace}
+.hero3d__actions{text-align:right;white-space:nowrap}
+.hero3d__hint{grid-column:1/-1;color:#a1b2c3;margin:0}
+.hero3d__links{left:50%;width:min(740px,calc(100% - 23px));transform:translateX(-50%);bottom:104px;display:flex;justify-content:center;flex-wrap:wrap;gap:5px}
+.hero3d__links[hidden]{display:none}
+.hero3d__links a{display:flex;min-height:28px;align-items:center;text-decoration:none}
+.hero3d__links a:hover{background:#304253}
+@media(max-width:540px){.hero3d__title,.hero3d__phase{top:65px}.hero3d__toolbar{gap:5px}.hero3d__actions{display:flex;gap:3px}.hero3d button{padding:.35rem}.hero3d__links{bottom:111px}}
+/* Leave the actual ray-reflected disk unobstructed in the acceptance view. */
+@media(min-width:681px){.hero3d__toolbar{left:clamp(12px,3.2vw,47px);transform:none;width:min(412px,29vw)}}
+@media(max-width:680px){.hero3d__toolbar{top:calc(105px + var(--debug-dock,0)*max(0px,100% - 206px));bottom:auto;width:calc(100% - 24px);min-height:56px;padding:6px 9px}.hero3d__links{bottom:110px}}

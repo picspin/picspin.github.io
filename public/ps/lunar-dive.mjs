@@ -10,7 +10,7 @@ export function currentMoon(date=new Date()){
  const az=(phase<180?1:-1)*Math.acos(clamp(2*fraction-1,-1,1))/rad;
  return {phase,fraction,az,lon:l.elon||0,lat:l.elat||0};
 }
-function tone(){
+export function tone(){
  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
  const ctx=new AC(), master=ctx.createGain(),low=ctx.createBiquadFilter();low.type='lowpass';low.frequency.value=550;
  master.gain.value=0;low.connect(master);master.connect(ctx.destination);

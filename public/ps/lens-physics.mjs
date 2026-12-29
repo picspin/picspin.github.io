@@ -40,3 +40,16 @@ export function trace(nm,{yawAngle=.29,rollAngle=.02,impact=.27,incidence=0}={})
  const away=refract(inside,out.normal,n,1);if(!away)return null;
  return {entry:toWorld(hit.point,yawAngle,rollAngle),exit:toWorld(out.point,yawAngle,rollAngle),direction:toWorld(away,yawAngle,rollAngle),index:n,faces:[hit.index,out.index]};
 }
+
+// Arbitrary prism-local ray. Zero, non-finite, and totally internally reflected rays have no transmitted solution.
+export function traceRay(nm,origin,direction){
+ if(origin.length!==3||direction.length!==3||![...origin,...direction,nm].every(Number.isFinite)||nm<=0||dot(direction,direction)<1e-18)return null;
+ const d=unit(direction);
+ // The incoming source must be outside: boundary() returns an exit for an interior source.
+ if(planes.every(f=>dot(f.slice(0,3),origin)<=f[3]+1e-8))return null;
+ const en=boundary(origin,d);if(!en)return null;
+ const n=glassIndex(nm),first=refract(d,en.normal,1,n);if(!first)return null;
+ const ex=boundary(add(en.point,mul(first,.00002)),first);if(!ex)return null;
+ const out=refract(first,ex.normal,n,1);if(!out)return null;
+ return {entry:en.point,exit:ex.point,direction:out,faces:[en.index,ex.index],index:n};
+}

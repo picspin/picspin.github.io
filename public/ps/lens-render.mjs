@@ -1,4 +1,4 @@
-import {planes,projection} from './lens-physics.mjs';
+import {planes,projection} from './lens-physics.mjs?v=hero3d-a1';
 const vertex='#version 300 es\nin vec2 xy;void main(){gl_Position=vec4(xy,0.,1.);}';
 const fragment=`#version 300 es
 precision highp float;
