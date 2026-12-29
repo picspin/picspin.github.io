@@ -1,0 +1,11 @@
+---
+import {blogPath,blogSiteDay,livePosts} from '../../../lib/posts';
+export async function getStaticPaths(){
+ const grouped=Map.groupBy(await livePosts(),p=>blogSiteDay(p.data.published));
+ return Array.from(grouped,([day,posts])=>({params:{day},props:{posts}}));
+}
+const {day}=Astro.params;
+const {posts}=Astro.props;
+const base=import.meta.env.BASE_URL.replace(/\/$/,'')+'/';
+---
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>{day} · Pic Spin Blog</title><link rel="stylesheet" href={base+'ps/notes.css'}/></head><body><main class="note"><header><a href={base+'#sea-blog'}>← 海下博客</a><a href={base+'rss.xml'}>RSS ↗</a></header><h1>{day}</h1><ol>{posts.map(({id,data})=><li><h2><a href={blogPath(id)}>{data.title}</a></h2><p>{data.description}</p></li>)}</ol></main></body></html>

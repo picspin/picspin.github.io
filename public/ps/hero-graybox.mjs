@@ -1,5 +1,6 @@
+import {siteDay,unwrapLunarPhase,phaseMarker,quarterDate,phaseDays,phaseCopy,postsToday} from './hero-moon-calendar.mjs?v=calendar1';
 import {tidalWaterVertex,tidalWaterFragment,tidalRange,tidalWaveScale} from './hero-tidal-water.mjs?v=ocean1';
-import {blogEntries} from './hero-sea-blog.mjs?v=ocean1';
+import {blogEntries} from './hero-sea-blog.mjs?v=calendar1';
 import {mountSolarBeam} from './hero-solar-beam.mjs?v=daylight5';
 import {mountCrystal} from './hero-crystal-material.mjs?v=crystal3';
 import {createSpectrumFan,createSpectrumPanels,createSpectrumFlight,bindSpectrumPorts,flightToPanel,makeObservationSwitch,createSpectralSampler,projectedFan} from './spectrum-fan.mjs?v=beam4';
@@ -8,7 +9,7 @@ import {initialHero,transition} from './hero-state.mjs?v=a1';
 import {station,heightAt,triangle,prismScale,nominalExit} from './hero-geometry.mjs?v=incidence4';
 import {currentMoon,tone} from './lunar-dive.mjs?v=hero3d-a1';
 import {moonBasis,prepareMoonTexture,prepareReliefTexture,moonVertex,moonFrag,waterFrag} from './hero-moon-material.mjs?v=moon2';
-const presets={new:[0,0,-1],q1:[1,0,0],full:[0,0,1],q3:[-1,0,0]}, phases=Object.keys(presets);
+const presets={new:[0,0,-1],q1:[1,0,0],full:[0,0,1],q3:[-1,0,0],next:[0,0,-1]}, phases=Object.keys(presets);
 const v=a=>new T.Vector3(...a),up=new T.Vector3(0,1,0);
 const clamp=(x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x));
 const smooth=(lo,hi,p)=>{const t=clamp((p-lo)/(hi-lo));return t*t*(3-2*t)};
@@ -17,7 +18,7 @@ function geo(){const s=new T.Shape();triangle.forEach(([x,y],i)=>i?s.lineTo(x,y)
 
 export async function mountGraybox(stage,params=new URLSearchParams(location.search)){
  if(!stage)return false;
- const debug=params.get('debug')==='1',ocean=params.get('ocean')==='1';
+ const debug=params.get('debug')==='1',ocean=params.get('ocean')!=='0';
  let renderer;
  try{renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});}catch{return false;}
  const {texture,textured}=await prepareMoonTexture(T);
@@ -67,8 +68,9 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   motes.name='Underwater motes';motes.visible=false;scene.add(motes);
  }
  const sky=new T.Color('#090e18'),deep=new T.Color('#041e2b');
- const ephemeris=()=>{try{return currentMoon();}catch{return {lon:0,lat:0};}};
- let lunarEpoch=ephemeris();
+ const ephemeris=(date)=>{try{return currentMoon(date);}catch{return {lon:0,lat:0};}};
+ let lunarEpoch=ephemeris(),phaseWalk=(lunarEpoch.phase||0)/360,calendarTimer=0,phaseShown=null,phaseSignature='',dailyEntries=null,blogDay='';
+ let archiveItems=[];
  const mount=new T.Group();mount.name='Prism mount';grayMoon.add(mount);
  const crystal=mountCrystal(T,geo(),lunar);
  mount.add(crystal.mesh,crystal.path);mount.scale.setScalar(prismScale);
@@ -78,6 +80,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  const contact=new T.Mesh(new T.CylinderGeometry(.010,.014,.0015,32),new T.MeshLambertMaterial({color:'#53555a',transparent:true,opacity:.37,depthWrite:false}));
  grayMoon.add(contact);
  let pPhase=phases.includes(params.get('phase'))?params.get('phase'):'now';
+ if(pPhase!=='now')phaseWalk=phases.indexOf(pPhase)/4;
  let current=station(lunarSun(pPhase)), lastStation=null, state={...initialHero},previous=0,frame=0,visible=true,displayed=0,paused=false,sound,playing=false,disposed=false;
  const panels=[...document.querySelectorAll('.lens-panel')], panelFor=id=> document.getElementById(id==='writing'?'broadcast':id)?.closest('.lens-panel');
  const q=s=>container.querySelector(s);
@@ -86,7 +89,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  <div class="hero3d__viewport" role="group" tabindex="0" aria-label="Moon: arrow keys adjust light"></div>
  <div class="hero3d__title"></div>
  <label class="hero3d__phase"><span></span> <select id="hero-light">
- <option value="now"></option><option value="new"></option><option value="q1"></option><option value="full"></option><option value="q3"></option><option value="manual"></option></select></label>
+ <option value="now"></option><option value="new"></option><option value="q1"></option><option value="full"></option><option value="q3"></option><option value="manual"></option><option value="next"></option></select></label>
  <svg class="hero3d__fan ray-field" aria-hidden="true" preserveAspectRatio="none"><defs>
  <linearGradient id="hero-fan-fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".48" stop-color="white" stop-opacity=".70"/><stop offset="1" stop-color="white"/></linearGradient>
  <mask id="hero-fan-mask" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#hero-fan-fade)"/></mask>
@@ -95,9 +98,14 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  <div class="hero3d__observation" hidden></div>
  <nav class="hero3d__links" aria-label="Portfolio" hidden></nav>
  ${ocean?`<a class="hero3d__sea-door" href="#sea-blog"></a>
+ <details class="hero3d__calendar"><summary></summary><div>
+  ${['now',...phases].map(name=>'<button type="button" data-moon-phase="'+name+'"></button>').join('')}
+ </div></details>
+ <aside class="hero3d__phase-note" hidden><strong></strong><span></span><small></small></aside>
+ <div class="hero3d__today" hidden><time></time><div class="hero3d__today-posts"><span></span> <a hidden></a><b></b></div></div>
  <section class="hero3d__sea-blog" id="sea-blog" hidden inert aria-labelledby="hero-sea-title">
   <div class="hero3d__sea-copy"><span class="hero3d__sea-kicker"></span><h2 id="hero-sea-title" tabindex="-1"></h2></div>
-  <div class="hero3d__sea-items"></div><a class="hero3d__sea-index" href="${new URL('../blog/',import.meta.url).pathname}"></a>
+  <div class="hero3d__sea-items"></div><details class="hero3d__sea-archives" hidden><summary></summary><div class="hero3d__archive-items"></div></details><a class="hero3d__sea-index" href="${new URL('../blog/',import.meta.url).pathname}"></a>
  </section><span class="hero3d__tide-note"></span>`:''}
  <div class="hero3d__toolbar">
   <label for="hero-p"><span>p</span><input id="hero-p" type="range" min="${ocean?-1:0}" max="1" step=".001" value="0"><output id="hero-p-number">0.00</output></label>
@@ -109,7 +117,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   <p class="hero3d__hint" id="hero3d-hint"></p>
  </div>`;
  const viewport=q('.hero3d__viewport'), slider=q('#hero-p'), phase=q('#hero-light'), links=q('.hero3d__links');
- const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./hero-graybox.css?v=ocean1',import.meta.url);
+ const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./hero-graybox.css?v=calendar1',import.meta.url);
  const styled=await new Promise(resolve=>{
   const timer=setTimeout(()=>resolve(false),4000);
   style.onload=()=>{clearTimeout(timer);resolve(true)};
@@ -174,13 +182,23 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   const zh=document.documentElement.lang.startsWith('zh'),words=(s,en,z)=>q(s).textContent=zh?z:en;
   words('.hero3d__title','Lunar descent / optical preview','月面下潜 / 光学预览');
   words('.hero3d__phase span','Light','光照');
-  ['Now','New Moon','First quarter','Full Moon','Last quarter','Manual'].forEach((s,i)=>phase.options[i].textContent=zh?['此刻','新月','上弦','满月','下弦','手动'][i]:s);
+  ['Now','New Moon','First quarter','Full Moon','Last quarter','Manual','Next New Moon'].forEach((s,i)=>phase.options[i].textContent=zh?['此刻','新月','上弦','满月','下弦','手动','次朔'][i]:s);
   const down=state.target>.5 || state.p>=.99;
   if(ocean){
    words('.hero3d__sea-door','Dive into the blog','潜入博客');
-   words('#hero-sea-title','Field Notes','海下随笔');
+   words('#hero-sea-title','Pic Spin Blog','Pic Spin 博客');
+   words('.hero3d__calendar summary','Moon phase','月相');
+   words('.hero3d__today-posts span',"Today's posts",'今日博文');
+   words('.hero3d__sea-archives summary','Archive','旧文');
+   for(const [i,name] of ['now',...phases].entries()){
+    const b=q('[data-moon-phase="'+name+'"]');
+    b.textContent=(zh?['回到今日','新月','上弦','满月','下弦','次朔']:['Back to today','New Moon','First quarter','Full Moon','Last quarter','Next New Moon'])[i];
+    b.setAttribute('aria-pressed',String(pPhase===name));
+   }
+   updateToday();
+   if(phaseShown!==null)paintPhase(phaseShown);
    words('.hero3d__sea-kicker','PIC SPIN / BELOW THE WATERLINE','PIC SPIN / 海面之下');
-   words('.hero3d__sea-index','All posts ↗','全部文章 ↗');
+   words('.hero3d__sea-index','Open text-only index ↗','打开纯文字目录 ↗');
    words('.hero3d__tide-note','Tide demo · 40 s per cycle','潮汐示意 · 40 秒一周期');
   }
   words('#hero-go',state.p<0?'Surface':down?'Ascend':'Dive',state.p<0?'返回海面':down?'返回海上':'下潜月面');
@@ -213,16 +231,75 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  // DOM layout and optical intersections are recomputed only by draw().
  let beamRAF=0,beamLast=0,beamElapsed=0,seaFocus=false;
  let rangeGoal=1,swellGoal=1,tideRange=1,feedStarted=false;
- function fetchBlog(){
-  if(feedStarted)return;feedStarted=true;
+ function updateToday(date=new Date()){
+  if(!ocean)return;
+  const zone=postsToday(dailyEntries??[],date),wrap=q('.hero3d__today');
+  const link=wrap.querySelector('a'),number=wrap.querySelector('b'),time=wrap.querySelector('time');
+  time.dateTime=zone.date;time.textContent=zone.date;
+  const count=zone.posts.length;
+  if(count){
+   link.textContent=String(count);
+   link.href=count===1?zone.posts[0].url:new URL('../blog/date/'+zone.date+'/',import.meta.url).pathname;
+  }
+  link.hidden=count===0;number.hidden=count>0;number.textContent=dailyEntries===null?'–':String(count);
+  wrap.hidden=pPhase!=='now';
+ }
+ function fetchBlog(refresh=false){
+  if(feedStarted&&!refresh)return;feedStarted=true;
   const url=new URL('../feed.json',import.meta.url);
-  fetch(url,{signal:AbortSignal.timeout?.(4500)}).then(r=>r.ok?r.json():null).then(feed=>{
-   for(const item of blogEntries(feed,location.origin)){
+  fetch(url,{signal:AbortSignal.timeout?.(4500),cache:'no-cache'}).then(r=>r.ok?r.json():null).then(feed=>{
+   if(!feed)return;
+   dailyEntries=blogEntries({items:[...(Array.isArray(feed.items)?feed.items:[]),...(Array.isArray(feed._picspin_archive)?feed._picspin_archive:[])]},location.origin);
+   archiveItems=dailyEntries.filter(p=>p.archive);
+   const rows=q('.hero3d__sea-items'),old=q('.hero3d__archive-items');
+   rows.replaceChildren();old.replaceChildren();
+   for(const item of dailyEntries){
     const link=document.createElement('a'),h=document.createElement('strong'),summary=document.createElement('span');
     link.href=item.url;h.textContent=item.title;summary.textContent=item.summary;
-    link.append(h,summary);q('.hero3d__sea-items').append(link);
+    if(item.published){
+     const when=document.createElement('time');when.dateTime=item.published;when.textContent=siteDay(new Date(item.published));
+     link.append(when);
+    }
+    link.append(h);if(item.summary)link.append(summary);
+    (item.archive?old:rows).append(link);
    }
-  }).catch(()=>{}); // The all-posts link works even when the feed is unavailable.
+   q('.hero3d__sea-archives').hidden=archiveItems.length===0;
+   q('.hero3d__sea-index').hidden=dailyEntries.length>0;
+   blogDay=siteDay(new Date());updateToday();
+  }).catch(()=>{}); // Preserve the static listing link if the directory cannot be fetched.
+ }
+ function relativeDays(event,now,zh){
+  if(!event)return '';
+  const d=phaseDays(event,now);
+  return zh?(d===0?'就在今日':d>0?`${d} 日之后`:`${-d} 日之前`):
+   d===0?'Today':d>0?`In ${d} day${d===1?'':'s'}`:`${-d} day${d===-1?'':'s'} ago`;
+ }
+ function paintPhase(index){
+  const stamp=q('.hero3d__phase-note'),zh=document.documentElement.lang.startsWith('zh');
+  const normalized=(index%4+4)%4;
+  const words=phaseCopy[index===4?4:normalized];
+  const now=new Date(),date=quarterDate(globalThis.Astronomy,now,index);
+  stamp.querySelector('strong').textContent=words[zh?1:0];
+  stamp.querySelector('span').textContent=words[zh?3:2];
+  stamp.querySelector('small').textContent=relativeDays(date,now,zh);
+  stamp.dataset.mark=String(index/4);stamp.hidden=false;
+ }
+ function queuePhase(index){
+  const signature=index===null?'':String(index);
+  if(signature===phaseSignature)return;
+  phaseSignature=signature;clearTimeout(calendarTimer);phaseShown=null;
+  q('.hero3d__phase-note').hidden=true;
+  if(index!==null)calendarTimer=setTimeout(()=>{if(disposed)return;phaseShown=index;paintPhase(index)},quiet()?0:440);
+ }
+ function choosePhase(name){
+  if(name==='manual'||(!phases.includes(name)&&name!=='now'))return;
+  pPhase=name;phase.value=name;
+  const instant=name==='now'?undefined:quarterDate(globalThis.Astronomy,new Date(),phases.indexOf(name))??undefined;
+  lunarEpoch=ephemeris(instant);
+  phaseWalk=name==='now'?(lunarEpoch.phase||0)/360:phases.indexOf(name)/4;
+  current=station(lunarSun(name));sound?.tint((current.light[2]+1)*.5);
+  if(ocean){q('.hero3d__calendar').open=false;queuePhase(name==='now'?null:phases.indexOf(name));}
+  localize();draw();
  }
  function updateWater(dt){
   const blend=1-Math.exp(-dt*5.5);
@@ -366,7 +443,14 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   const y=Math.asin(clamp(from[1],-1,1));
   const yaw=Math.atan2(from[0],from[2])+dx, pitch=clamp(y+dy,-1.22,1.22),c=Math.cos(pitch);
   current=station([c*Math.sin(yaw),Math.sin(pitch),c*Math.cos(yaw)]);
-  pPhase=phase.value='manual';sound?.tint((current.light[2]+1)*.5);draw();
+  pPhase=phase.value='manual';sound?.tint((current.light[2]+1)*.5);
+  if(ocean){
+   phaseWalk=unwrapLunarPhase(current.light,phaseWalk);
+   queuePhase(phaseMarker(current.light,phaseWalk));
+   updateToday();
+   for(const b of container.querySelectorAll('[data-moon-phase]'))b.setAttribute('aria-pressed','false');
+  }
+  draw();
  }
  const manual=()=>state.phase==='orbit'&&!state.station;
  const overMoon=(x,y)=>{
@@ -412,9 +496,20 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   showPanel(null);travel(id==='spectrum'?1:ocean&&id==='sea-blog'?-1:0,false);
  }
  function goOrBack(){travel(state.p<0||state.target>.5||state.p>=.99?0:1)}
- if(ocean)q('.hero3d__sea-door').addEventListener('click',e=>{
-  if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;e.preventDefault();seaFocus=e.detail===0;travel(-1);
- });
+ const originalBlogLinks=new Map();
+ if(ocean){
+  for(const a of [q('.hero3d__sea-door'),...document.querySelectorAll('[data-sea-link]')]){
+   if(!a)continue;
+   originalBlogLinks.set(a,a.getAttribute('href'));a.href='#sea-blog';
+   a.addEventListener('click',e=>{
+    if(disposed||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
+    e.preventDefault();seaFocus=e.detail===0;
+    if(state.p===-1){q('#hero-sea-title').focus({preventScroll:true});seaFocus=false;}
+    else travel(-1);
+   });
+  }
+  for(const b of container.querySelectorAll('[data-moon-phase]'))b.addEventListener('click',()=>choosePhase(b.dataset.moonPhase));
+ }
  const seaAt=y=>{const b=viewport.getBoundingClientRect();return ocean&&y>=b.top+b.height*.618;};
  const hitEntrance=(x,y)=>{
   const b=viewport.getBoundingClientRect();
@@ -435,7 +530,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  });
  q('#hero-go').addEventListener('click',goOrBack);
  q('#hero-stop').addEventListener('click',()=>{paused=!paused;if(paused)flying.finish(false);localize();syncBeam();if(!paused&&(state.p!==state.target||state.v))kick()});
- phase.value=pPhase;phase.addEventListener('change',()=>{pPhase=phase.value;if(pPhase!=='manual')current=station(lunarSun(pPhase));sound?.tint((current.light[2]+1)*.5);draw()});
+ phase.value=pPhase;phase.addEventListener('change',()=>choosePhase(phase.value));
  q('#hero-sound').addEventListener('click',async()=>{
   try{sound??=tone();if(!sound)return;if(playing){sound.stop();playing=false}else{sound.tint((current.light[2]+1)*.5);await sound.start();playing=true}}catch{playing=false}
   q('#hero-sound').setAttribute('aria-pressed',String(playing));localize();
@@ -499,7 +594,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  window.addEventListener('popstate',()=>{if(!disposed)resolve()});window.addEventListener('hashchange',()=>{if(!disposed)resolve()});
  document.addEventListener('keydown',e=>{
   if(disposed||e.key!=='Escape'||document.querySelector('dialog[open]'))return;
-  const menu=q('.hero3d__settings');
+  const menu=ocean&&q('.hero3d__calendar').open?q('.hero3d__calendar'):q('.hero3d__settings');
   if(!debug&&menu.open){menu.open=false;menu.querySelector('summary').focus();return;}
   if(flying.active||state.panel){
    const previous=ports.find(p=>p.hash===location.hash);
@@ -512,8 +607,17 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  new IntersectionObserver(([r])=>{visible=r.isIntersecting;syncBeam();if(visible){draw();if(state.p!==state.target||state.v)kick();}}).observe(stage);
  new MutationObserver(localize).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  document.addEventListener('visibilitychange',()=>{syncBeam();if(document.hidden){if(frame)cancelAnimationFrame(frame);frame=0;if(playing){playing=false;sound.stop();localize();q('#hero-sound').setAttribute('aria-pressed','false');}}else{draw();if(state.p!==state.target||state.v)kick();}});
- setInterval(()=>{if(disposed||state.station||document.hidden)return;lunarEpoch=ephemeris();if(pPhase==='now')current=station(lunarSun('now'));draw()},45000);
- renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();disposed=true;syncBeam();haltFlight();samples.dispose();beam.dispose();if(motes){motes.geometry.dispose();motes.material.dispose();}texture.dispose();reliefMap.dispose();crystal.dispose();renderer.dispose();style.remove();container.remove();stage.classList.remove('hero3d-enabled');if(playing)sound.stop();import('./spectral-lens.mjs?v=fan1');},{once:true});
- localize();draw();if(location.hash)resolve();
+ const todayTick=()=>{if(disposed||document.hidden)return;
+  if(ocean){
+   if(blogDay&&blogDay!==siteDay(new Date())){blogDay=siteDay(new Date());fetchBlog(true);}
+   updateToday();
+  }
+  if(state.station)return;
+  if(pPhase==='now'){lunarEpoch=ephemeris();current=station(lunarSun('now'));phaseWalk=(lunarEpoch.phase||0)/360;}draw();
+ };
+ const calendarInterval=setInterval(todayTick,45000);
+ window.addEventListener('focus',todayTick);
+ renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();disposed=true;clearTimeout(calendarTimer);clearInterval(calendarInterval);window.removeEventListener('focus',todayTick);for(const [a,href] of originalBlogLinks)a.setAttribute('href',href);syncBeam();haltFlight();samples.dispose();beam.dispose();if(motes){motes.geometry.dispose();motes.material.dispose();}texture.dispose();reliefMap.dispose();crystal.dispose();renderer.dispose();style.remove();container.remove();stage.classList.remove('hero3d-enabled');if(playing)sound.stop();import('./spectral-lens.mjs?v=fan1');},{once:true});
+ localize();draw();if(ocean){fetchBlog();if(pPhase!=='now')queuePhase(phases.indexOf(pPhase));}if(location.hash)resolve();
  return true;
 }

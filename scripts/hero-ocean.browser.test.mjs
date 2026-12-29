@@ -17,7 +17,7 @@ test('browser: tidal bay, prism target and underwater blog', {timeout:210000,ski
  const app=createServer(async(req,res)=>{
   if(new URL(req.url,'http://127.0.0.1').pathname==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(home);return}
   const pathname=new URL(req.url,'http://127.0.0.1').pathname;
-  if(pathname==='/feed.json'){const payload=process.env.QA_FEED?JSON.parse(await readFile(process.env.QA_FEED,'utf8')):{items:[{title:'Fixture',url:'/blog/field-notes/'}]};
+  if(pathname==='/feed.json'){const payload=process.env.QA_FEED?JSON.parse(await readFile(process.env.QA_FEED,'utf8')):{items:[{title:'Fixture',url:'/blog/field-notes/',date_published:'2026-12-27T00:00:00Z'}],_picspin_archive:[{title:'Early',url:'/blog/Hilbert-Space/',archive:true}]};
  for(const item of payload.items)item.url=new URL(item.url,'https://picspin.github.io').pathname;
  res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify(payload));}
 
@@ -56,13 +56,36 @@ test('browser: tidal bay, prism target and underwater blog', {timeout:210000,ski
  const wide=process.env.QA_DESKTOP==='1';
  await c('Emulation.setDeviceMetricsOverride',{width:wide?(process.env.QA_COMPACT?920:1360):390,height:process.env.QA_COMPACT?690:844,deviceScaleFactor:1,mobile:!wide});
  await c('Emulation.setTouchEmulationEnabled',{enabled:!wide});
- const url='http://127.0.0.1:'+app.address().port+'/?ocean=1&phase=q1';
+ await c('Page.addScriptToEvaluateOnNewDocument',{source:`const ActualDate=Date,fixedDate=location.search.includes('zero=1')?'2026-12-30T03:00:00Z':'2026-12-27T03:00:00Z';
+ globalThis.Date=class extends ActualDate {constructor(...args){super(...(args.length?args:[fixedDate]))} static now(){return +new ActualDate(fixedDate);}};`});
+ const url='http://127.0.0.1:'+app.address().port+'/';
  await c('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
  await c('Page.navigate',{url});
  const attr=k=>ev("document.querySelector('.hero3d')?.dataset."+k);
  const shot=async label=>{if(process.env.QA_SCREENSHOT){const {data}=await c('Page.captureScreenshot',{format:'png'});await writeFile(process.env.QA_SCREENSHOT+'-'+label+'.png',Buffer.from(data,'base64'));}};
  await confirm("document.querySelector('.hero3d')?.dataset.p==='0'");
+ await confirm("document.querySelector('.hero3d__today-posts a')?.getAttribute('href')==='/blog/field-notes/'");
+ assert.equal(await ev("document.querySelector('.hero3d__today-posts a').textContent"),'1');
+ assert.equal(await ev("document.querySelector('.header-blog').getAttribute('href')"),'#sea-blog');
+ const todayLight=await attr('light');
+ await ev("document.querySelector('[data-moon-phase=q1]').click()");
+ await confirm("document.querySelector('.hero3d__phase-note').dataset.mark==='0.25'");
  assert.ok(+await attr('tideRange')<.40);
+ assert.ok(await ev("document.querySelector('.hero3d__phase-note small').textContent.length>0"));
+ const key=dir=>ev(`document.querySelector('.hero3d__viewport').dispatchEvent(new KeyboardEvent('keydown',{key:'Arrow${dir}'}))`);
+ await key('Right');await key('Right');
+ assert.equal(await ev("document.querySelector('.hero3d__phase-note').hidden"),true);
+ await key('Left');await key('Left');
+ await confirm("!document.querySelector('.hero3d__phase-note').hidden && document.querySelector('.hero3d__phase-note').dataset.mark==='0.25'");
+ 
+ await ev("document.querySelector('[data-moon-phase=next]').click()");
+ await confirm("document.querySelector('.hero3d__phase-note').dataset.mark==='1'");
+ await shot('mark');
+ await ev("document.querySelector('[data-moon-phase=now]').click()");
+ assert.equal(await attr('light'),todayLight);
+ assert.equal(await ev("document.querySelector('.hero3d__phase-note').hidden"),true);
+ await ev("document.querySelector('[data-moon-phase=q1]').click()");
+
  await shot('orbit');
  await c('Emulation.setEmulatedMedia',{features:[]});
  const initialLevel=await attr('waterLevel');
@@ -73,6 +96,11 @@ test('browser: tidal bay, prism target and underwater blog', {timeout:210000,ski
  await delay(150);assert.equal(await attr('waterLevel'),stillLevel,'reduced motion freezes the tide');
 
  // Pull from the sea, far enough to enter the s=-1 route instead of reloading.
+ await ev("document.querySelector('.header-blog').click()");
+ await confirm("document.querySelector('.hero3d').dataset.p==='-1'");
+ await confirm("document.querySelector('.hero3d__archive-items a')?.getAttribute('href')==='/blog/Hilbert-Space/'");
+ assert.equal(await ev("document.querySelector('.hero3d__sea-index').hidden"),true);
+ await ev("history.back()");await confirm("!location.hash && document.querySelector('.hero3d').dataset.p==='0'");
  const [x,y,h]=await ev(`(()=>{const b=document.querySelector('.hero3d__viewport').getBoundingClientRect();return [b.x+b.width*.71,b.y+b.height*.64,b.height]})()`);
  if(!wide){
   const pt=(yy)=>[{x,y:yy,id:1}];
@@ -88,7 +116,7 @@ test('browser: tidal bay, prism target and underwater blog', {timeout:210000,ski
  assert.equal(await ev("document.querySelector('.hero3d__sea-index').getAttribute('href')"),'/blog/');
  await shot('blog');
  await ev("history.back()");await confirm("!location.hash && document.querySelector('.hero3d').dataset.p==='0'");
- await c('Page.navigate',{url:url+'&debug=1'});
+ await c('Page.navigate',{url:url+'?debug=1'});
  await confirm("document.querySelector('.hero3d')?.dataset.entryScreen");
  const setPhase=p=>ev("(e=>{e.value='"+p+"';e.dispatchEvent(new Event('change'))})(document.querySelector('#hero-light'))");
  for(const phase of ['full','new']){await setPhase(phase);assert.equal(+await attr('tideRange'),1);}
@@ -109,5 +137,8 @@ test('browser: tidal bay, prism target and underwater blog', {timeout:210000,ski
  await confirm("document.querySelector('.hero3d')?.dataset.p==='1'");
  assert.ok(Number(await attr('entryError'))<.001);
  assert.equal(await ev("document.querySelectorAll('.hero3d__links a:not([hidden])').length"),7);
+ await c('Page.navigate',{url:url+'?zero=1'});
+ await confirm("document.querySelector('.hero3d__today-posts b')?.textContent==='0'");
+ assert.equal(await ev("document.querySelector('.hero3d__today-posts a').hidden"),true);
  assert.deepEqual(errors,[]);assert.deepEqual(shaderErrors,[]);
 });
