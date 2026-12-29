@@ -205,3 +205,36 @@ body{background:#05080d!important}
 #lunar-angle::-moz-range-track{height:2px;border-radius:20px;background:#556370}
 #lunar-angle::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;margin-top:-5px;width:12px;height:12px;border:1px solid #dee5ec;border-radius:50%;background:#adbbc9;box-shadow:0 0 9px #cbd9e330}
 #lunar-angle::-moz-range-thumb{width:10px;height:10px;border:1px solid #dee5ec;border-radius:50%;background:#adbbc9}
+
+/* Two acts: the moon and sea first; the crystal only after descent. */
+#spectrum{--orbit-size:min(48vw,51svh,515px);--sky:#050910}
+.lunar-act,.prism-act{position:absolute;inset:0}
+.lunar-act{z-index:2;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 58%,#162333 0%,#0a111b 34%,var(--sky) 71%)}
+.lunar-act::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.56;background:radial-gradient(1px 1px at 18% 31%,#b7cbe0 70%,transparent),radial-gradient(1px 1px at 77% 24%,#aec3e4 70%,transparent),radial-gradient(1px 1px at 74% 42%,#e1e7ed 70%,transparent),radial-gradient(1px 1px at 25% 52%,#aac6db 70%,transparent),radial-gradient(1px 1px at 87% 53%,#d6e7f7 70%,transparent)}
+#spectrum:not([data-act=prism]) .prism-act,#spectrum:not([data-act=prism])>.spectral-detector,#spectrum:not([data-act=prism])>.light-samples,#spectrum:not([data-act=prism])>.spectrum-loupe,#spectrum[data-act=prism] .lunar-act,#spectrum>.lunar-tide{display:none}
+#spectrum[data-act=prism] .prism-act{animation:arrive-prism .55s ease-out both}
+@keyframes arrive-prism{from{opacity:.08}to{opacity:1}}
+#spectrum[data-act=prism]{background:radial-gradient(ellipse at 44% 49%,#131b25 0%,#080d15 42%,#030509 85%)}
+#spectrum[data-act=prism] .glass-housing{top:52%}
+#spectrum[data-act=prism] .lens-grab{top:52%}
+#ocean-gl{position:absolute;bottom:0;left:0;width:100%;height:45%;opacity:.97;pointer-events:none}
+#ocean-gl:not([data-ready]){background:radial-gradient(ellipse at 50% 53%,#45637736,transparent 49%);opacity:.6}
+.lunar-orbit{position:absolute;top:39%;left:50%;width:var(--orbit-size);height:var(--orbit-size);margin:calc(-.5 * var(--orbit-size));transform:scale(var(--zoom,1));transform-origin:50% 57%;z-index:1}
+.lunar-viewport,.lunar-gesture{position:absolute;inset:0;border-radius:50%}
+.lunar-viewport{filter:drop-shadow(0 0 26px #d6e3f015)}
+.lunar-viewport>*{width:100%;height:100%;display:block}
+.lunar-viewport>[hidden]{display:none}
+.lunar-gesture{touch-action:none;cursor:grab}.lunar-gesture:active{cursor:grabbing}
+.lunar-entry{position:absolute;z-index:2;left:50%;top:72%;transform:translateX(-50%);text-align:center;white-space:nowrap}
+.lunar-state{display:flex;align-items:center;justify-content:center;gap:.7rem;margin:0 0 12px;color:#d3e0eb;font:.77rem/1.3 system-ui;letter-spacing:.08em}
+#moon-fraction{color:#a1b6ca;font:500 .72rem ui-monospace,monospace}
+.lunar-dive{border:1px solid #71839970;border-radius:999px;background:#101b29d9;color:#eff4f8;padding:.62rem 1.14rem;font:550 .92rem/1.2 system-ui;display:inline-flex;gap:1.0rem;align-items:center;cursor:pointer;transition:background .19s,border .19s;min-height:42px}
+.lunar-dive:is(:hover,:focus-visible){background:#253747;border-color:#c5d4e4}
+.lunar-hint{color:#a8b8c9;font:.72rem/1.38 system-ui;margin:9px 0 0}
+.lunar-tools{position:absolute;z-index:2;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:.8rem;white-space:nowrap;color:#b0c2d4;font:.72rem system-ui}
+.lunar-tools label{display:flex;gap:.55rem;align-items:center}.lunar-tools button,.lunar-back{border:1px solid #56677b70;background:#0c1522c9;color:#cdd9e6;border-radius:20px;padding:.38rem .67rem;cursor:pointer;font:inherit;min-height:32px}
+.lunar-tools button:is(:hover,:focus-visible),.lunar-back:is(:hover,:focus-visible){border-color:#aabed5;color:#fff}
+.lunar-back{position:absolute;z-index:5;top:73px;left:clamp(16px,4vw,50px);font:550 .78rem system-ui}
+#spectrum[data-act=dive] .lunar-entry,#spectrum[data-act=dive] .lunar-tools{opacity:0;pointer-events:none;transition:opacity .24s}
+@media(max-width:680px){#spectrum{--orbit-size:min(80vw,45svh,405px)}.lunar-orbit{top:37%}.lunar-entry{top:68%}.lunar-tools{gap:.43rem}.lunar-tools label{gap:.4rem} #lunar-angle{width:clamp(63px,17vw,130px)}.lunar-back{top:66px}}
+@media(max-height:520px){.lunar-entry{top:66%}.lunar-tools{bottom:6px}}
