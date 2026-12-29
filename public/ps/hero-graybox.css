@@ -31,13 +31,30 @@
 .hero3d__fan{z-index:1;overflow:hidden}
 .hero3d__links{z-index:2;display:block}
 .hero3d__phase,.hero3d__toolbar{z-index:3}
-.hero3d__beam{fill:none;stroke:var(--ray);stroke-width:1.25;opacity:.78}
-.hero3d__band{fill:var(--ray);opacity:.20}
-.hero3d__beam.hot{opacity:1;stroke-width:2}
-.hero3d__band.hot{opacity:.42}
+/* The same layered ribbons as the original, with a projected arch and a longer selected sweep. */
+.hero3d__fan .channel-band{mask:url(#hero-fan-mask);opacity:.42}
+.hero3d__fan .channel-glow{stroke-width:13;opacity:.39}
+.hero3d__fan .channel-ray{stroke-width:1.45;opacity:.88}
+.hero3d__fan .channel-pulse{opacity:.80;stroke-width:3;animation-duration:3s}
+.hero3d__fan .channel-hit{pointer-events:none}
+.hero3d[data-spectrum-ready] .channel-hit{pointer-events:stroke}
+.hero3d[data-hot] .spectral-channel:not([data-lit]){opacity:.32}
+.hero3d .spectral-channel[data-lit] .channel-band{opacity:.83}
+.hero3d .spectral-channel[data-lit] .channel-ray{stroke-width:2.4}
+.hero3d[data-light-mode=particle] .channel-band{opacity:.21}
+.hero3d[data-light-mode=particle] .channel-ray{opacity:.42}
+.hero3d[data-light-mode=particle] .channel-pulse,.hero3d[data-quiet] .channel-pulse{opacity:0;animation:none}
+.hero3d__flight{stroke:var(--chosen,#fff);stroke-width:4.6;stroke-dasharray:1;stroke-dashoffset:1;opacity:0;filter:drop-shadow(0 0 7px var(--chosen)) drop-shadow(0 0 17px var(--chosen))}
+.hero3d[data-flight] .hero3d__flight{animation:exit-light .73s cubic-bezier(.18,.65,.22,1) both}
+.hero3d__samples{z-index:2}
+.hero3d__links{z-index:3}
+.hero3d__observation{position:absolute;z-index:4;top:116px;right:clamp(12px,3.2vw,47px)}
+.hero3d__observation button{min-height:30px;padding:.28rem .62rem}
+.hero3d__observation button[aria-pressed=true]{background:#294059;border-color:#8099b5}
+@media(max-height:580px){.hero3d__observation{top:65px;right:calc(clamp(12px,3.2vw,47px) + 175px)}}
 .hero3d__links a{--rail-width:clamp(124px,14vw,186px);width:var(--rail-width);min-height:38px;position:absolute;transform:translateY(-50%);display:grid;grid-template-columns:47px 1fr;gap:5px;align-items:center;pointer-events:auto;white-space:nowrap;text-decoration:none;padding:.42rem .5rem;border:1px solid color-mix(in srgb,var(--ray) 43%,#172236);border-left:2px solid var(--ray);background:#101721f0;color:#f5f9ff;font-size:clamp(.64rem,1.16vw,.79rem)}
 .hero3d__links a small{color:var(--ray);font:600 .66rem ui-monospace,monospace}
-.hero3d__links a:is(:hover,:focus-visible){background:color-mix(in srgb,var(--ray) 21%,#111923)}
+.hero3d__links a:is(:hover,:focus-visible,[data-preview]){background:color-mix(in srgb,var(--ray) 21%,#111923)}
 @media(max-width:680px){.hero3d__links a{--rail-width:129px;min-height:42px;grid-template-columns:41px 1fr;gap:3px;padding:5px}.hero3d__links a small{font-size:.61rem}}
 @media(max-height:485px){.hero3d__links a{min-height:29px}}
 @media(max-height:580px) and (min-width:681px){.hero3d__links a{min-height:30px;padding:.25rem .4rem}}

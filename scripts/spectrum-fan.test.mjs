@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {projectedFan,flightToPanel,pt} from '../public/ps/spectrum-fan.mjs';
+const exits=Array.from({length:7},(_,i)=>[142+i*.1,344+i*.07]);
+test('projected fan grows from every optical exit with the camera progress',()=>{
+ for(const [width,height,portWidth] of [[1360,844,185],[390,844,129]]){
+  const ribbon=p=>projectedFan({width,height,portWidth,exits,progress:p});
+  for(const [i,start] of ribbon(.805).entries())assert.deepEqual(start.target,exits[i]);
+  for(const [i,partial] of ribbon(.92).entries()){
+   const ray=ribbon(1)[i];
+   assert.equal(ray.path.slice(0,ray.path.indexOf(' C')),'M'+pt(exits[i]));
+   assert.ok(partial.target[0]>exits[i][0]&&partial.target[0]<ray.target[0]);
+   assert.deepEqual(ray.samples[0],exits[i]);
+   assert.deepEqual(ray.samples.at(-1),ray.target);
+   assert.ok(flightToPanel({path:ray.path,origin:ray.target,width,height}).startsWith(ray.path+' C'));
+   assert.ok(ray.target[0]+portWidth<=width);
+  }
+  assert.ok(ribbon(1).slice(1).every((r,i)=>r.target[1]-ribbon(1)[i].target[1]>=42));
+ }
+});

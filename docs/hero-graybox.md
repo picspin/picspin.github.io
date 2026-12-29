@@ -13,3 +13,7 @@ Default remains the Lunar Dive hero. Try `/?hero=3d`. This is an acceptance buil
 Drag directly across the Moon in orbit (mouse or single touch), or focus the viewport and use the arrow keys. This replaces the current-time sun with a manual direction used by the Moon, reflection, and incoming beam. Start the descent to lock that direction and the prism station. Select Now to restore current-time lighting back in orbit.
 
 Seven local Snell/Cauchy traces run from one entrance to their individual exit points and continue as straight rays above the ground. Near the cards the projected paths widen as an explicitly illustrative visual guide; the colored UI curves are not physical trajectories. Each wavelength links to the existing bilingual section and retains its hash/keyboard navigation. Opt-in via `?hero=3d`; the default renderer remains unchanged.
+
+## Step 1: spectral continuity and navigation
+
+The original and preview share `spectrum-fan.mjs` for SVG channels, light sampling, wavelength flight and panel reveal. The original retains its straight fan, established layout and timings. The 3D preview projects one entry and seven true exits, grows illustrative ribbons with camera progress, and continues the selected ribbon to the matching panel. The `Wave` and `Photon` modes are complementary demonstrations, not simultaneous observations. Motion reduction bypasses the selected flight. The preview remains opt-in; this commit does not change Moon, prism shaders, or the incoming beam.

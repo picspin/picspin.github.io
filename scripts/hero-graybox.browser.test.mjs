@@ -41,7 +41,7 @@ test('browser: graybox camera, four solar phases, scene continuity, deep link, h
  ws.onmessage=e=>{const m=JSON.parse(e.data),p=pending.get(m.id);if(p){pending.delete(m.id);m.error?p[1](m.error):p[0](m.result)}else if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text)};
  const c=(method,params={})=>new Promise((r,j)=>{const n=++id;pending.set(n,[r,j]);ws.send(JSON.stringify({id:n,method,params}))});
  const ev=async expression=>{const r=await c('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});assert.equal(r.exceptionDetails,undefined,JSON.stringify(r.exceptionDetails));return r.result.value};
- const confirm=async expression=>{for(let i=0;i<65;i++){if(await ev(expression))return;await delay(100)}assert.fail(expression)};
+ const confirm=async expression=>{for(let i=0;i<120;i++){if(await ev(expression))return;await delay(100)}assert.fail(expression)};
 
  await c('Runtime.enable');await c('Page.enable');
  const wide=process.env.QA_DESKTOP==='1';
@@ -51,20 +51,20 @@ test('browser: graybox camera, four solar phases, scene continuity, deep link, h
  await c('Page.navigate',{url});
  const attr=k=>ev("document.querySelector('.hero3d')?.dataset."+k);
  await confirm("document.querySelector('.hero3d')?.dataset.p==='0'");
- assert.equal(await ev("document.querySelectorAll('#spectrum canvas').length"),4,'one active renderer; legacy canvases remain inert markup');
- assert.equal(await ev("document.querySelectorAll('.hero3d canvas').length"),1);
+ assert.equal(await ev("document.querySelectorAll('#spectrum canvas').length"),5,'only one Three canvas, plus a 2D sampler and inert legacy canvases');
+ assert.equal(await ev("document.querySelectorAll('.hero3d__viewport canvas').length"),1);
  const scrub=x=>ev("(e=>{e.value="+x+"; e.dispatchEvent(new Event('input'))})(document.querySelector('#hero-p'))");
  const phase=value=>ev("(e=>{e.value='"+value+"';e.dispatchEvent(new Event('change'))})(document.querySelector('#hero-light'))");
  const shot=async label=>{if(process.env.QA_SCREENSHOT){const {data}=await c('Page.captureScreenshot',{format:'png'});await writeFile(process.env.QA_SCREENSHOT+'-'+label+'.png',Buffer.from(data,'base64'));}};
  let maxError=0;
  for(const scene of ['q1','new','full','q3']){
   await scrub(0);await phase(scene);
-  for(const value of [0,.25,.5,.75,1,.75,.5,.25,0]){
+  for(const value of [0,.25,.5,.75,.88,1,.88,.75,.5,.25,0]){
    await scrub(value);
    assert.ok(Math.abs(Number(await attr('p'))-value)<1e-7);
    const err=Number(await attr('entryError'));
    maxError=Math.max(maxError,err);assert.ok(err<1,scene+' '+value+': '+err);
-   if(scene==='q1'&&[0,.25,.5,.75,1].includes(value))await shot('p'+(value*100));
+   if(scene==='q1'&&[0,.25,.5,.75,.88,1].includes(value))await shot('p'+(value*100));
   }
  }
  console.log('Maximum light-entry alignment error:', maxError.toFixed(6),'CSS px');
@@ -74,6 +74,7 @@ test('browser: graybox camera, four solar phases, scene continuity, deep link, h
  if(wide){
   await c('Input.dispatchMouseEvent',{type:'mousePressed',x:cx,y:cy,button:'left',buttons:1,clickCount:1});
   await c('Input.dispatchMouseEvent',{type:'mouseMoved',x:cx+48,y:cy-34,button:'none',buttons:1});
+  await confirm("document.querySelector('#hero-light').value === 'manual'");
   await c('Input.dispatchMouseEvent',{type:'mouseReleased',x:cx+48,y:cy-34,button:'left',clickCount:1});
  }else{
   const pt=(dx,dy)=>[{x:cx+dx,y:cy+dy,id:1}];
@@ -99,6 +100,13 @@ test('browser: graybox camera, four solar phases, scene continuity, deep link, h
  const frozen=await attr('frame');await delay(135);assert.equal(await attr('frame'),frozen);
  await ev("delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))");
  await confirm("document.querySelector('.hero3d').dataset.state==='surface'");
+ const shapes=await ev(`[...document.querySelectorAll('.hero3d .channel-ray')].map(e=>e.getAttribute('d'))`);
+ assert.equal(shapes.length,7);assert.ok(shapes.every(path=>path.startsWith('M')&&path.includes(' C')));
+ await ev("document.querySelector('.hero3d [data-mode=particle]').click()");
+ assert.equal(await attr('lightMode'),'particle');
+ await shot('particle');
+ await ev("document.querySelector('.hero3d [data-mode=wave]').click()");
+ assert.equal(await attr('lightMode'),'wave');
  assert.equal(await ev("location.hash"),'#spectrum');
  const ports=await ev(`[...document.querySelectorAll('.hero3d__links a')].map(a=>{
   const b=a.getBoundingClientRect(),x=(b.left+b.right)/2,y=(b.top+b.bottom)/2;
@@ -108,7 +116,11 @@ test('browser: graybox camera, four solar phases, scene continuity, deep link, h
  assert.deepEqual(ports.map(x=>x.nm),[650,610,575,535,500,460,420].map(n=>n+' nm'));
  assert.deepEqual(ports.map(x=>x.hash),['#about','#projects','#lab','#science','#broadcast','#cv','#ask']);
  for(let i=0;i<7;i++){assert.ok(ports[i].hit,'channel '+i+' available');if(i)assert.ok(ports[i].top>ports[i-1].bottom,'channels do not overlap');}
- const {x,y}=ports[1];
+ // A hit on the spectral ribbon, not its DOM card, must start the same transition.
+ const [x,y]=await ev(`(()=>{const e=document.querySelector('.hero3d [data-ray="1"] .channel-hit');
+  const p=e.getPointAtLength(e.getTotalLength()*.93),b=e.ownerSVGElement.getBoundingClientRect();
+  return [p.x+b.left,p.y+b.top];})()`);
+ assert.equal(await ev(`document.elementFromPoint(${x},${y})?.closest('[data-ray]')?.dataset.ray`),'1');
  if(wide){
   await c('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',clickCount:1});
   await c('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',clickCount:1});
@@ -116,12 +128,21 @@ test('browser: graybox camera, four solar phases, scene continuity, deep link, h
   await c('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
   await c('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
  }
+ assert.equal(await ev("document.querySelector('.hero3d').hasAttribute('data-flight')"),true);
+ assert.equal(await ev("document.querySelector('#projects').hasAttribute('data-open')"),false,'panel waits for the selection to arrive');
+ if(process.env.QA_SCREENSHOT){
+  await ev(`(()=>{const a=document.querySelector('.hero3d__flight').getAnimations()[0];a.pause();a.currentTime=380})()`);
+  await shot('flight');await ev("document.querySelector('.hero3d__flight').getAnimations()[0]?.play()");
+ }
  await confirm("document.querySelector('#projects').hasAttribute('data-open')");
  await ev("history.back()");await confirm("!document.querySelector('#projects').hasAttribute('data-open') && location.hash==='#spectrum'");
  await ev("history.back()");await confirm("!location.hash && Number(document.querySelector('.hero3d').dataset.p)<.02");
  await c('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
  await delay(100);await ev("document.querySelector('#hero-go').click()");
  assert.equal(await attr('p'),'1');
+ await ev("document.querySelector('.hero3d__links a[href=\"#projects\"]').click()");
+ assert.equal(await ev("document.querySelector('#projects').hasAttribute('data-open') && !document.querySelector('.hero3d').hasAttribute('data-flight')"),true);
+ await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");assert.equal(await attr('p'),'1');
  await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");assert.equal(await attr('p'),'0');
  await confirm("document.querySelector('.hero3d').dataset.state==='orbit'");
  assert.deepEqual(errors,[]);
