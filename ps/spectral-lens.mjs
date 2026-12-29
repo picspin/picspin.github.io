@@ -1,7 +1,7 @@
 import {trace,wavelengths,projection} from './lens-physics.mjs?v=lunar-dive-1229';
-import {startRenderer} from './lens-render.mjs?v=lunar-dive-1229';
+import {startRenderer} from './lens-render.mjs?v=hero3d-a1';
 import {installLunarDive} from './lunar-dive.mjs?v=lunar-dive-1229';
-import {installLightLab} from './light-lab.mjs?v=lunar-dive-1229';
+import {installLightLab} from './light-lab.mjs?v=hero3d-a1';
 const $=(s,root=document)=>root.querySelector(s), $$=(s,root=document)=>[...root.querySelectorAll(s)];
 const html=document.documentElement,stage=$('#spectrum'), field=$('#ray-field'), rays=$('#dispersion');
 const canvas=$('#lens-gl'),housing=$('.glass-housing'), grab=$('.lens-grab');
@@ -205,7 +205,7 @@ function close(){
 }
 $$('.back-to-lens').forEach(a=>a.addEventListener('click',e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();close()}));
 $('.lens-header .brand')?.addEventListener('click',e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();dive?.home()});
-window.addEventListener('hashchange',resolve);window.addEventListener('popstate',resolve);
+window.addEventListener('hashchange',resolve);window.addEventListener('popstate',()=>{if(!location.hash)dive?.home();else resolve()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(active||pendingFlight)&&!document.querySelector('dialog[open]'))close()});
 const ready=()=>{if(location.hash)setTimeout(resolve,100);else resolve()};
 ready();
