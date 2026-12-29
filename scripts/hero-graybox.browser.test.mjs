@@ -81,6 +81,16 @@ test('browser: graybox camera, four solar phases, scene continuity, deep link, h
  assert.equal(phases.size,4,'phase changes prism-local incidence');
  assert.equal(surfacePaths.size,4,'the physical ray changes the visible path');
  console.log('Maximum light-entry alignment error:', maxError.toFixed(6),'CSS px');
+ await scrub(0);await phase('q1');await scrub(1);
+ const startTime=Number(await attr('beamTime'));
+ await confirm(`Number(document.querySelector('.hero3d').dataset.beamTime)>${startTime}+.09`);
+ assert.equal(await attr('p'),'1','ambient motion leaves the camera unchanged');
+ await ev("document.querySelector('#hero-stop').click()");
+ const still=[await attr('frame'),await attr('beamTime')];
+ await delay(160);assert.deepEqual([await attr('frame'),await attr('beamTime')],still,'pause stops ambient rendering');
+ await shot('detail');
+ await ev("document.querySelector('#hero-stop').click()");
+ await confirm(`Number(document.querySelector('.hero3d').dataset.beamTime)>${Number(still[1])}+.06`);
  await scrub(0);await phase('now');
  const [cx,cy]=await ev("(()=>{const b=document.querySelector('.hero3d__viewport').getBoundingClientRect();return [b.x+b.width/2,b.y+b.height*.37]})()");
  const bearing=await attr('light'),beforeIncidence=await attr('incidence');
@@ -154,6 +164,8 @@ test('browser: graybox camera, four solar phases, scene continuity, deep link, h
  await c('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
  await delay(100);await ev("document.querySelector('#hero-go').click()");
  assert.equal(await attr('p'),'1');
+ const reduced=[await attr('frame'),await attr('beamTime')];await delay(175);
+ assert.deepEqual([await attr('frame'),await attr('beamTime')],reduced,'reduced motion stops ambient rendering');
  await ev("document.querySelector('.hero3d__links a[href=\"#projects\"]').click()");
  assert.equal(await ev("document.querySelector('#projects').hasAttribute('data-open') && !document.querySelector('.hero3d').hasAttribute('data-flight')"),true);
  await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");assert.equal(await attr('p'),'1');

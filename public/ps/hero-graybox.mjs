@@ -1,5 +1,6 @@
+import {mountSolarBeam} from './hero-solar-beam.mjs?v=beam4';
 import {mountCrystal} from './hero-crystal-material.mjs?v=crystal3';
-import {createSpectrumFan,createSpectrumPanels,createSpectrumFlight,bindSpectrumPorts,flightToPanel,makeObservationSwitch,createSpectralSampler,projectedFan} from './spectrum-fan.mjs?v=incidence4';
+import {createSpectrumFan,createSpectrumPanels,createSpectrumFlight,bindSpectrumPorts,flightToPanel,makeObservationSwitch,createSpectralSampler,projectedFan} from './spectrum-fan.mjs?v=beam4';
 import * as T from './vendor/three-r180/three.module.min.js';
 import {initialHero,transition} from './hero-state.mjs?v=a1';
 import {station,heightAt,triangle,prismScale,nominalExit} from './hero-geometry.mjs?v=incidence4';
@@ -37,12 +38,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  mount.add(crystal.mesh,crystal.path);mount.scale.setScalar(prismScale);
  const key=new T.DirectionalLight('#eef6ff',2.5);
  scene.add(new T.AmbientLight('#a8bede',1.5),key);
- const sphere=new T.Mesh(new T.SphereGeometry(.0010,14,10),new T.MeshBasicMaterial({color:'#fff0cd'}));sphere.name='Surface entry point';scene.add(sphere);
- const lineGeo=new T.BufferGeometry(),buf=new T.Float32BufferAttribute(new Float32Array(6),3);
- lineGeo.setAttribute('position',buf);
- const line=new T.Line(lineGeo,new T.LineBasicMaterial({color:'#ffe6b5'}));line.name='Solar ray (illustrative)';line.frustumCulled=false;scene.add(line);
- const shaft=new T.Mesh(new T.CylinderGeometry(.00040,.00040,1,10),new T.MeshBasicMaterial({color:'#fff3d3',transparent:true,opacity:0,depthWrite:false}));
- shaft.name='Solar ray aperture';scene.add(shaft);
+ const beam=mountSolarBeam(T);scene.add(beam.group);
  const contact=new T.Mesh(new T.CylinderGeometry(.010,.014,.0015,32),new T.MeshLambertMaterial({color:'#53555a',transparent:true,opacity:.37,depthWrite:false}));
  grayMoon.add(contact);
  let pPhase=phases.includes(params.get('phase'))?params.get('phase'):'now';
@@ -144,14 +140,36 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   lunar.groundNorth.value.crossVectors(lunar.groundNormal.value,lunar.groundEast.value).normalize();
   mount.position.copy(v(s.center));mount.quaternion.setFromRotationMatrix(m.makeBasis(...s.matrix.map(v)));
   contact.position.copy(v(s.normal).multiplyScalar(1.0008));contact.quaternion.setFromUnitVectors(up,v(s.normal));
-  const marker=mount.localToWorld(v(s.entryLocal));
-  sphere.position.copy(marker);
-  shaft.position.copy(marker).addScaledVector(light.value,.48);
-  shaft.quaternion.setFromUnitVectors(up,light.value);shaft.scale.y=.96;
-  buf.setXYZ(0,...s.source);buf.setXYZ(1,...s.entry);buf.needsUpdate=true;
+  beam.setAxis(s.source,s.entry);
   crystal.setRays(s);
   container.dataset.light=s.light.map(x=>x.toFixed(5)).join(',');
  
+ }
+ // Only re-render the existing GL scene for ambient beam motion. The camera,
+ // DOM layout and optical intersections are recomputed only by draw().
+ let beamRAF=0,beamLast=0,beamElapsed=0;
+ const beamRunning=()=>!disposed&&visible&&!document.hidden&&!paused&&!quiet()&&!state.panel;
+ function renderScene(t=performance.now()){
+  if(beamRunning()){
+   if(beamLast)beamElapsed+=Math.min(.06,Math.max(0,t-beamLast)/1000);
+   beamLast=t;beam.animate(beamElapsed);
+  }else beamLast=0;
+  renderer.render(scene,camera);
+  container.dataset.frame=String(renderer.info.render.frame);
+  container.dataset.beamTime=beamElapsed.toFixed(4);
+ }
+ function beamTick(t){
+  beamRAF=0;
+  if(beamRunning()&&!frame&&(!beamLast||t-beamLast>=33))renderScene(t);
+  syncBeam();
+ }
+ function syncBeam(){
+  if(beamRunning()){
+   if(!beamRAF)beamRAF=requestAnimationFrame(beamTick);
+  }else{
+   if(beamRAF)cancelAnimationFrame(beamRAF);
+   beamRAF=0;beamLast=0;
+  }
  }
  function draw(){
   if(!visible||document.hidden||disposed)return;
@@ -188,8 +206,8 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   camera.quaternion.copy(q1.slerp(q2,smooth(.045,.60,progress))).multiply(flip);
   camera.updateMatrixWorld();
   crystal.frame(camera,smooth(.46,.91,progress));
-  shaft.material.opacity=smooth(.34,.70,progress);shaft.visible=shaft.material.opacity>0;
-  renderer.render(scene,camera);
+  beam.frame(camera,W,H,renderer.getPixelRatio(),smooth(.27,.88,progress));
+  renderScene();syncBeam();
   updateSpectrum(st,progress,W,H);
   const dx=displayed=progress;container.style.setProperty('--debug-dock',String(smooth(.025,.19,progress)));
   slider.value=String(dx);q('#hero-p-number').textContent=dx.toFixed(2);
@@ -198,9 +216,9 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   container.dataset.incidence=(Math.atan2(st.incoming[1],st.incoming[0])*180/Math.PI).toFixed(3);
   const entry=mount.localToWorld(v(st.entryLocal));
   edgeScreen.copy(entry).project(camera);
-  beamScreen.set(buf.getX(1),buf.getY(1),buf.getZ(1)).project(camera);
+  beam.endpoint(beamScreen).project(camera);
   container.dataset.entryError=String(Math.hypot((edgeScreen.x-beamScreen.x)*W*.5,(edgeScreen.y-beamScreen.y)*H*.5));
-  container.dataset.p=String(progress);container.dataset.height=String(height);container.dataset.frame=String(renderer.info.render.frame);
+  container.dataset.p=String(progress);container.dataset.height=String(height);
   container.dataset.state=state.phase;
  }
  function updateSpectrum(st,progress,W,H){
@@ -223,7 +241,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   });
   const input=project(st.entry),insideExit=exits[3];
   const start=project(v(st.entry).addScaledVector(v(st.light),.055).toArray());
-  samples.update({w:W,h:H,start,input,insideExit,insideSamples:false,results:layout.map((ray,i)=>({...ray,index:st.rays[i].index})),targets:layout.map(r=>r.target)});
+  samples.update({w:W,h:H,start,input,insideExit,insideSamples:false,incidentSamples:false,results:layout.map((ray,i)=>({...ray,index:st.rays[i].index})),targets:layout.map(r=>r.target)});
  }
  function tune(from,dx,dy){
   const y=Math.asin(clamp(from[1],-1,1));
@@ -282,7 +300,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   event({type:'SCRUB',p:value});
  });
  q('#hero-go').addEventListener('click',goOrBack);
- q('#hero-stop').addEventListener('click',()=>{paused=!paused;if(paused)flying.finish(false);localize();if(!paused)kick()});
+ q('#hero-stop').addEventListener('click',()=>{paused=!paused;if(paused)flying.finish(false);localize();syncBeam();if(!paused&&(state.p!==state.target||state.v))kick()});
  phase.value=pPhase;phase.addEventListener('change',()=>{pPhase=phase.value;if(pPhase!=='manual')current=station(lunarSun(pPhase));sound?.tint((current.light[2]+1)*.5);draw()});
  q('#hero-sound').addEventListener('click',async()=>{
   try{sound??=tone();if(!sound)return;if(playing){sound.stop();playing=false}else{sound.tint((current.light[2]+1)*.5);await sound.start();playing=true}}catch{playing=false}
@@ -333,11 +351,11 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  });
  document.querySelector('.lens-header .brand')?.addEventListener('click',e=>{if(disposed||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();travel(0)});
  new ResizeObserver(draw).observe(viewport);
- new IntersectionObserver(([r])=>{visible=r.isIntersecting;if(visible){draw();if(state.p!==state.target||state.v)kick();}}).observe(stage);
+ new IntersectionObserver(([r])=>{visible=r.isIntersecting;syncBeam();if(visible){draw();if(state.p!==state.target||state.v)kick();}}).observe(stage);
  new MutationObserver(localize).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
- document.addEventListener('visibilitychange',()=>{if(document.hidden){if(frame)cancelAnimationFrame(frame);frame=0;if(playing){playing=false;sound.stop();localize();q('#hero-sound').setAttribute('aria-pressed','false');}}else{draw();if(state.p!==state.target||state.v)kick();}});
+ document.addEventListener('visibilitychange',()=>{syncBeam();if(document.hidden){if(frame)cancelAnimationFrame(frame);frame=0;if(playing){playing=false;sound.stop();localize();q('#hero-sound').setAttribute('aria-pressed','false');}}else{draw();if(state.p!==state.target||state.v)kick();}});
  setInterval(()=>{if(disposed||state.station||document.hidden)return;lunarEpoch=ephemeris();if(pPhase==='now')current=station(lunarSun('now'));draw()},45000);
- renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();disposed=true;haltFlight();samples.dispose();texture.dispose();reliefMap.dispose();crystal.dispose();renderer.dispose();style.remove();container.remove();stage.classList.remove('hero3d-enabled');if(playing)sound.stop();import('./spectral-lens.mjs?v=fan1');},{once:true});
+ renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();disposed=true;syncBeam();haltFlight();samples.dispose();beam.dispose();texture.dispose();reliefMap.dispose();crystal.dispose();renderer.dispose();style.remove();container.remove();stage.classList.remove('hero3d-enabled');if(playing)sound.stop();import('./spectral-lens.mjs?v=fan1');},{once:true});
  localize();draw();if(location.hash)resolve();
  return true;
 }
