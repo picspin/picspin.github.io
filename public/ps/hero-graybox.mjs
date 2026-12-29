@@ -1,28 +1,9 @@
-import {createSpectrumFan,createSpectrumPanels,createSpectrumFlight,bindSpectrumPorts,flightToPanel,makeObservationSwitch,createSpectralSampler,projectedFan} from './spectrum-fan.mjs?v=fan1';
+import {createSpectrumFan,createSpectrumPanels,createSpectrumFlight,bindSpectrumPorts,flightToPanel,makeObservationSwitch,createSpectralSampler,projectedFan} from './spectrum-fan.mjs?v=moon2';
 import * as T from './vendor/three-r180/three.module.min.js';
 import {initialHero,transition} from './hero-state.mjs?v=a1';
 import {station,heightAt,triangle,prismScale} from './hero-geometry.mjs?v=a2';
 import {currentMoon,tone} from './lunar-dive.mjs?v=hero3d-a1';
-const matVertex='varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}';
-const gray=`
-uniform vec3 sun;
-vec3 moonGray(vec3 n){
- float lit=max(0.,dot(n,sun));
- return vec3(.25,.276,.31)*(.16+.84*sqrt(lit));
-}`;
-const moonFrag=gray+`varying vec3 wp;void main(){gl_FragColor=vec4(moonGray(normalize(wp)),1.);}`;
-const waterFrag=gray+`
-varying vec3 wp;
-void main(){
- vec3 glance=normalize(wp-cameraPosition);
- vec3 ray=reflect(glance,vec3(0.,1.,0.));
- float b=dot(wp,ray), det=b*b-dot(wp,wp)+1.;
- float near=-b-sqrt(max(det,0.));
- float fres=.02+.98*pow(1.-abs(glance.y),5.);
- vec3 base=mix(vec3(.046,.071,.092),vec3(.016,.025,.04),exp(-distance(wp,cameraPosition)*.14));
- if(det>0.&&near>0.)base+=moonGray(normalize(wp+near*ray))*(.32+.53*fres);
- gl_FragColor=vec4(base,1.);
-}`;
+import {moonBasis,prepareMoonTexture,prepareReliefTexture,moonVertex,moonFrag,waterFrag} from './hero-moon-material.mjs?v=moon2';
 const colors=['#ff746b','#ffa65e','#f9d875','#96e8a6','#6edfed','#80aaff','#c4a4ff'];
 const presets={new:[0,0,-1],q1:[1,0,0],full:[0,0,1],q3:[-1,0,0]}, phases=Object.keys(presets);
 const v=a=>new T.Vector3(...a),up=new T.Vector3(0,1,0);
@@ -31,16 +12,26 @@ const smooth=(lo,hi,p)=>{const t=clamp((p-lo)/(hi-lo));return t*t*(3-2*t)};
 function lunarSun(preset){if(presets[preset])return presets[preset];try{const d=currentMoon(),a=d.az*Math.PI/180;return [Math.sin(a),0,Math.cos(a)]}catch{return presets.q3}}
 function geo(){const s=new T.Shape();triangle.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));s.closePath();return new T.ExtrudeGeometry(s,{depth:.98,bevelEnabled:false}).translate(0,0,-.49);}
 
-export function mountGraybox(stage,params=new URLSearchParams(location.search)){
+export async function mountGraybox(stage,params=new URLSearchParams(location.search)){
  if(!stage)return false;
  let renderer;
  try{renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});}catch{return false;}
+ const {texture,textured}=await prepareMoonTexture(T);
+ const reliefMap=prepareReliefTexture(T);
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.006,95);
  scene.background=new T.Color('#090e18');
- const light={value:new T.Vector3()},grayMoon=new T.Mesh(new T.SphereGeometry(1,96,64),new T.ShaderMaterial({uniforms:{sun:light},vertexShader:matVertex,fragmentShader:moonFrag}));
+ const light={value:new T.Vector3()};
+ const lunar={
+  sun:light,lunarAlbedo:{value:texture},reliefMap:{value:reliefMap},libration:{value:new T.Vector4()},
+  altitude:{value:10},groundNormal:{value:new T.Vector3(0,0,1)},
+  groundEast:{value:new T.Vector3(1,0,0)},groundNorth:{value:new T.Vector3(0,1,0)}
+ };
+ const grayMoon=new T.Mesh(new T.SphereGeometry(1,144,96),new T.ShaderMaterial({uniforms:lunar,vertexShader:moonVertex,fragmentShader:moonFrag,toneMapped:false}));
  grayMoon.name='Moon';scene.add(grayMoon);
- const water=new T.Mesh(new T.PlaneGeometry(100,100),new T.ShaderMaterial({uniforms:{sun:light},vertexShader:matVertex,fragmentShader:waterFrag}));
- water.name='Sea reflection graybox';water.rotation.x=-Math.PI/2;water.position.y=-1.53;scene.add(water);
+ const water=new T.Mesh(new T.PlaneGeometry(100,100),new T.ShaderMaterial({uniforms:lunar,vertexShader:moonVertex,fragmentShader:waterFrag,toneMapped:false}));
+ water.name='Sea reflection';water.rotation.x=-Math.PI/2;water.position.y=-1.53;scene.add(water);
+ const ephemeris=()=>{try{return currentMoon();}catch{return {lon:0,lat:0};}};
+ let lunarEpoch=ephemeris();
  const mount=new T.Group();mount.name='Prism mount';grayMoon.add(mount);
  const shape=geo(),prism=new T.Mesh(shape,new T.MeshLambertMaterial({color:'#c4d6e7',flatShading:true,transparent:true,opacity:.82}));
  const rim=new T.LineSegments(new T.EdgesGeometry(shape),new T.LineBasicMaterial({color:'#dae7ee',transparent:true,opacity:.75}));
@@ -65,7 +56,7 @@ export function mountGraybox(stage,params=new URLSearchParams(location.search)){
  let current=station(lunarSun(pPhase)), lastStation=null, state={...initialHero},previous=0,frame=0,visible=true,displayed=0,paused=false,sound,playing=false,disposed=false;
  const panels=[...document.querySelectorAll('.lens-panel')], panelFor=id=> document.getElementById(id==='writing'?'broadcast':id)?.closest('.lens-panel');
  const q=s=>container.querySelector(s);
- const container=document.createElement('div');container.className='hero3d';
+ const container=document.createElement('div');container.className='hero3d';container.dataset.moonAlbedo=textured?'world':'fallback';
  container.innerHTML=`
  <div class="hero3d__viewport" role="group" tabindex="0" aria-label="Moon: arrow keys adjust light"></div>
  <div class="hero3d__title"></div>
@@ -155,6 +146,9 @@ export function mountGraybox(stage,params=new URLSearchParams(location.search)){
  function setupStation(s){
   if(lastStation===s)return;lastStation=s;
   light.value.copy(v(s.light));key.position.copy(light.value);
+  lunar.groundNormal.value.copy(v(s.normal));
+  lunar.groundEast.value.copy(v(s.matrix[2]));
+  lunar.groundNorth.value.crossVectors(lunar.groundNormal.value,lunar.groundEast.value).normalize();
   mount.position.copy(v(s.center));mount.quaternion.setFromRotationMatrix(m.makeBasis(...s.matrix.map(v)));
   contact.position.copy(v(s.normal).multiplyScalar(1.0008));contact.quaternion.setFromUnitVectors(up,v(s.normal));
   const marker=mount.localToWorld(v(s.entryLocal));
@@ -182,7 +176,9 @@ export function mountGraybox(stage,params=new URLSearchParams(location.search)){
   // reflected moon has room below the horizon, rather than adding a second disk.
   const initialDepth=aspect<.7?7.56:7.17;
   view0.set(0,-1.448,initialDepth).normalize();
+  lunar.libration.value.set(...moonBasis(lunarEpoch,Math.atan2(1.448,initialDepth)));
   const height=heightAt(progress,Math.hypot(1.448,initialDepth)-1,aspect<.8?.205:.127);
+  lunar.altitude.value=height;
   const terminal=v(st.normal).multiplyScalar(1.086).addScaledVector(v(st.matrix[2]),.14).addScaledVector(v(st.matrix[0]),.025).normalize();
   axis.setFromUnitVectors(view0,terminal);
   p.copy(view0).applyQuaternion(q1.copy(identity).slerp(axis,smooth(.12,.93,progress)));
@@ -346,8 +342,8 @@ export function mountGraybox(stage,params=new URLSearchParams(location.search)){
  new IntersectionObserver(([r])=>{visible=r.isIntersecting;if(visible){draw();if(state.p!==state.target||state.v)kick();}}).observe(stage);
  new MutationObserver(localize).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){if(frame)cancelAnimationFrame(frame);frame=0;if(playing){playing=false;sound.stop();localize();q('#hero-sound').setAttribute('aria-pressed','false');}}else{draw();if(state.p!==state.target||state.v)kick();}});
- setInterval(()=>{if(disposed||pPhase!=='now'||state.station||document.hidden)return;current=station(lunarSun('now'));draw()},45000);
- renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();disposed=true;haltFlight();samples.dispose();renderer.dispose();style.remove();container.remove();stage.classList.remove('hero3d-enabled');if(playing)sound.stop();import('./spectral-lens.mjs?v=fan1');},{once:true});
+ setInterval(()=>{if(disposed||state.station||document.hidden)return;lunarEpoch=ephemeris();if(pPhase==='now')current=station(lunarSun('now'));draw()},45000);
+ renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();disposed=true;haltFlight();samples.dispose();texture.dispose();reliefMap.dispose();renderer.dispose();style.remove();container.remove();stage.classList.remove('hero3d-enabled');if(playing)sound.stop();import('./spectral-lens.mjs?v=fan1');},{once:true});
  localize();draw();if(location.hash)resolve();
  return true;
 }

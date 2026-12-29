@@ -17,3 +17,9 @@ Seven local Snell/Cauchy traces run from one entrance to their individual exit p
 ## Step 1: spectral continuity and navigation
 
 The original and preview share `spectrum-fan.mjs` for SVG channels, light sampling, wavelength flight and panel reveal. The original retains its straight fan, established layout and timings. The 3D preview projects one entry and seven true exits, grows illustrative ribbons with camera progress, and continues the selected ribbon to the matching panel. The `Wave` and `Photon` modes are complementary demonstrations, not simultaneous observations. Motion reduction bypasses the selected flight. The preview remains opt-in; this commit does not change Moon, prism shaders, or the incoming beam.
+
+## Step 2: textured Moon and coherent reflection
+
+The opt-in renderer samples the existing `lunar-world.webp`. Astronomy Engine supplies the same libration angles and manual/real-time light as before. A fixed camera-reference tilt aligns the albedo map at orbit; actual 3D camera flight, station and sun vectors stay unchanged. The shader matches the Canvas photometric coefficients and treats the texture as display-coded: it does not apply a second sRGB conversion. Seam-aware longitude gradients preserve detail through the far-side transition.
+
+The water uses a reflected viewing ray intersected with the same sphere and calls the same lunar surface function; it has a lower sampling LOD and a Fresnel-weighted reflection. The water is still the still-water study, not an ocean simulation. Near the prism, a small deterministic texture generated from crater bowls and rims perturbs the local normal, smoothly weighted by camera altitude and distance from the station. It is illustrative detail, not lunar elevation data or extra geometry. No changes to prism or beam materials, spectrum, camera, navigation, or the default path.

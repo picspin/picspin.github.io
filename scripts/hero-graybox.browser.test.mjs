@@ -9,7 +9,7 @@ import path from 'node:path';
 import {once} from 'node:events';
 const chrome=[process.env.CHROME_BIN,'/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium-browser','/usr/bin/chromium'].find(x=>x&&existsSync(x));
 const delay=n=>new Promise(r=>setTimeout(r,n));
-test('browser: graybox camera, four solar phases, scene continuity, deep link, history and fallback', {timeout:120000,skip: !chrome&&!process.env.CI}, async t=>{
+test('browser: graybox camera, four solar phases, scene continuity, deep link, history and fallback', {timeout:210000,skip: !chrome&&!process.env.CI}, async t=>{
  assert.ok(chrome,'Browser CI requires runner Chrome');
  const home=(await readFile('src/home.html','utf8')).replaceAll('__BASE__','');
  const root=path.resolve('public');
@@ -37,15 +37,20 @@ test('browser: graybox camera, four solar phases, scene continuity, deep link, h
  const ws=new WebSocket(pages.find(o=>o.type==='page').webSocketDebuggerUrl);
  await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject});
  t.after(()=>ws.close());
- let id=0;const pending=new Map,errors=[];
- ws.onmessage=e=>{const m=JSON.parse(e.data),p=pending.get(m.id);if(p){pending.delete(m.id);m.error?p[1](m.error):p[0](m.result)}else if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text)};
+ let id=0;const pending=new Map,errors=[],shaderErrors=[];
+ ws.onmessage=e=>{const m=JSON.parse(e.data),p=pending.get(m.id);if(p){pending.delete(m.id);m.error?p[1](m.error):p[0](m.result)}else if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);
+ else if(m.method==='Runtime.consoleAPICalled'&&m.params.type==='error'){
+ const message=m.params.args.map(a=>a.value??a.description).join(' ');
+ if(/shader error|VALIDATE_STATUS|ShaderMaterial/i.test(message))shaderErrors.push(message);
+ }
+ else if(m.method==='Log.entryAdded'&&/shader error|VALIDATE_STATUS|ShaderMaterial/i.test(m.params.entry.text))shaderErrors.push(m.params.entry.text);};
  const c=(method,params={})=>new Promise((r,j)=>{const n=++id;pending.set(n,[r,j]);ws.send(JSON.stringify({id:n,method,params}))});
  const ev=async expression=>{const r=await c('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});assert.equal(r.exceptionDetails,undefined,JSON.stringify(r.exceptionDetails));return r.result.value};
- const confirm=async expression=>{for(let i=0;i<120;i++){if(await ev(expression))return;await delay(100)}assert.fail(expression)};
+ const confirm=async (expression,ms=14000)=>{const deadline=Date.now()+ms;do{if(await ev(expression))return;await delay(100)}while(Date.now()<deadline);assert.fail(expression+' '+JSON.stringify(await ev("({...document.querySelector('.hero3d')?.dataset})")))};
 
- await c('Runtime.enable');await c('Page.enable');
+ await c('Runtime.enable');await c('Page.enable');await c('Log.enable');
  const wide=process.env.QA_DESKTOP==='1';
- await c('Emulation.setDeviceMetricsOverride',{width:wide?1360:390,height:844,deviceScaleFactor:1,mobile:!wide});
+ await c('Emulation.setDeviceMetricsOverride',{width:wide?(process.env.QA_COMPACT?920:1360):390,height:process.env.QA_COMPACT?690:844,deviceScaleFactor:1,mobile:!wide});
  await c('Emulation.setTouchEmulationEnabled',{enabled:!wide});
  const url='http://127.0.0.1:'+app.address().port+'/?hero=3d';
  await c('Page.navigate',{url});
@@ -53,18 +58,19 @@ test('browser: graybox camera, four solar phases, scene continuity, deep link, h
  await confirm("document.querySelector('.hero3d')?.dataset.p==='0'");
  assert.equal(await ev("document.querySelectorAll('#spectrum canvas').length"),5,'only one Three canvas, plus a 2D sampler and inert legacy canvases');
  assert.equal(await ev("document.querySelectorAll('.hero3d__viewport canvas').length"),1);
+ assert.equal(await attr('moonAlbedo'),'world','existing lunar-world texture loaded');assert.deepEqual(shaderErrors,[]);
  const scrub=x=>ev("(e=>{e.value="+x+"; e.dispatchEvent(new Event('input'))})(document.querySelector('#hero-p'))");
  const phase=value=>ev("(e=>{e.value='"+value+"';e.dispatchEvent(new Event('change'))})(document.querySelector('#hero-light'))");
  const shot=async label=>{if(process.env.QA_SCREENSHOT){const {data}=await c('Page.captureScreenshot',{format:'png'});await writeFile(process.env.QA_SCREENSHOT+'-'+label+'.png',Buffer.from(data,'base64'));}};
  let maxError=0;
  for(const scene of ['q1','new','full','q3']){
-  await scrub(0);await phase(scene);
-  for(const value of [0,.25,.5,.75,.88,1,.88,.75,.5,.25,0]){
+  await scrub(0);await phase(scene);await shot('orbit-'+scene);
+  for(const value of [0,.25,.5,.75,.88,.96,1,.88,.75,.5,.25,0]){
    await scrub(value);
    assert.ok(Math.abs(Number(await attr('p'))-value)<1e-7);
    const err=Number(await attr('entryError'));
    maxError=Math.max(maxError,err);assert.ok(err<1,scene+' '+value+': '+err);
-   if(scene==='q1'&&[0,.25,.5,.75,.88,1].includes(value))await shot('p'+(value*100));
+   if(scene==='q1'&&[0,.25,.5,.75,.88,.96,1].includes(value))await shot('p'+(value*100));
   }
  }
  console.log('Maximum light-entry alignment error:', maxError.toFixed(6),'CSS px');
@@ -99,7 +105,7 @@ test('browser: graybox camera, four solar phases, scene continuity, deep link, h
  await ev("Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))");
  const frozen=await attr('frame');await delay(135);assert.equal(await attr('frame'),frozen);
  await ev("delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))");
- await confirm("document.querySelector('.hero3d').dataset.state==='surface'");
+ await confirm("document.querySelector('.hero3d').dataset.state==='surface'",50000);
  const shapes=await ev(`[...document.querySelectorAll('.hero3d .channel-ray')].map(e=>e.getAttribute('d'))`);
  assert.equal(shapes.length,7);assert.ok(shapes.every(path=>path.startsWith('M')&&path.includes(' C')));
  await ev("document.querySelector('.hero3d [data-mode=particle]').click()");
@@ -145,7 +151,7 @@ test('browser: graybox camera, four solar phases, scene continuity, deep link, h
  await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");assert.equal(await attr('p'),'1');
  await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");assert.equal(await attr('p'),'0');
  await confirm("document.querySelector('.hero3d').dataset.state==='orbit'");
- assert.deepEqual(errors,[]);
+ assert.deepEqual(errors,[]);assert.deepEqual(shaderErrors,[]);
  await c('Page.addScriptToEvaluateOnNewDocument',{source:`const original=HTMLCanvasElement.prototype.getContext;
  HTMLCanvasElement.prototype.getContext=function(type,...args){ if(type==='webgl2')return null;return original.call(this,type,...args);};`});
  await c('Page.navigate',{url:url+'&fallback=1'});
