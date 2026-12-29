@@ -1,4 +1,4 @@
-import {mountSolarBeam} from './hero-solar-beam.mjs?v=beam4';
+import {mountSolarBeam} from './hero-solar-beam.mjs?v=daylight5';
 import {mountCrystal} from './hero-crystal-material.mjs?v=crystal3';
 import {createSpectrumFan,createSpectrumPanels,createSpectrumFlight,bindSpectrumPorts,flightToPanel,makeObservationSwitch,createSpectralSampler,projectedFan} from './spectrum-fan.mjs?v=beam4';
 import * as T from './vendor/three-r180/three.module.min.js';

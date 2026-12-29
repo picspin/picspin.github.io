@@ -14,7 +14,7 @@ varying vec2 beamUV;
 `+basis+`
 void main() {
  beamUV=uv;
- float halfWidth=min(.065,depthAt(position)*worldPerPixel*mix(6.8,11.5,crop));
+ float halfWidth=min(.145,depthAt(position)*worldPerPixel*mix(16.5,23.5,crop));
  vec3 edge=position+sideAt(position)*(uv.y*2.-1.)*halfWidth;
  gl_Position=projectionMatrix*viewMatrix*vec4(edge,1.);
 }
@@ -24,13 +24,16 @@ uniform float time,crop;
 varying vec2 beamUV;
 void main() {
  float x=beamUV.x,y=beamUV.y*2.-1.;
- float core=exp(-y*y*140.);
- float glow=exp(-y*y*18.);
- float halo=exp(-y*y*4.2)*(1.-smoothstep(.63,1.,abs(y)));
- float pulse=1.+.035*sin(x*92.-time*13.)+.018*sin(x*213.-time*22.)+.014*sin(x*331.-time*29.);
- vec3 color=vec3(1.,.94,.80)*core*.79+
-            vec3(1.,.68,.37)*glow*.25+
-            vec3(.89,.62,.41)*halo*mix(.074,.105,crop);
+ // A generous, soft-edged column, not a hot line with bloom around it.
+ float y2=y*y;
+ float body=exp(-6.7*y2-9.*y2*y2);
+ float penumbra=exp(-2.2*y2)*(1.-smoothstep(.61,1.,abs(y)));
+ float warmFringe=exp(-4.2*y2)*(1.-smoothstep(.54,1.,abs(y)));
+ // Low-amplitude drift is a scattering cue; it never pushes the axis around.
+ float pulse=1.+.039*sin(x*57.+y*6.-time*3.1)+.017*sin(x*111.-y*9.-time*5.8);
+ vec3 color=vec3(1.,.955,.85)*body*.59+
+            vec3(1.,.86,.66)*penumbra*mix(.14,.18,crop)+
+            vec3(1.,.68,.39)*warmFringe*y2*.30;
  // Taper the far end only; the modeled centerline ends exactly at the face.
  gl_FragColor=vec4(color*pulse*smoothstep(0.,.055,x),1.);
 }
@@ -49,10 +52,10 @@ void main() {
  float taper=min(smoothstep(0.,.075,phase),1.-smoothstep(.91,1.,phase));
  float px=min(depthAt(p)*worldPerPixel,.008);
  vec3 side=sideAt(p);
- p+=px*(side*(seed.y*2.-1.+.22*sin(time*8.+seed.x*103.)+.11*sin(time*15.+seed.z*67.))
-       +cross(axis,side)*(seed.z-.5));
- strength=taper*mix(.20,.82,seed.z)*(seed.w>.5?crop:1.);
- gl_PointSize=ratio*mix(1.4,3.25,seed.y)*mix(.67,1.,crop);
+ p+=px*(side*(mix(4.6,7.5,crop)*(seed.y*2.-1.)+.26*sin(time*5.+seed.x*103.)+.10*sin(time*11.+seed.z*67.))
+       +cross(axis,side)*2.1*(seed.z-.5));
+ strength=taper*mix(.13,.48,seed.z)*(seed.w>.5?crop:1.);
+ gl_PointSize=ratio*mix(1.4,2.8,seed.y)*mix(.67,1.,crop);
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }
 `;
@@ -70,7 +73,7 @@ varying vec2 q;
 void main(){
  q=uv*2.-1.;
  vec4 p=viewMatrix*vec4(entrance,1.);
- p.xy+=q*clamp(-p.z*worldPerPixel*8.,.00012,.023);
+ p.xy+=q*clamp(-p.z*worldPerPixel*13.,.00012,.035);
  // Depth-test against the surrounding scene, biased slightly toward the eye
  // so the beam's exact surface endpoint does not z-fight with the glass.
  p.z+=min(.0015,-p.z*.003);
@@ -82,7 +85,7 @@ uniform float crop;
 varying vec2 q;
 void main(){
  float r=dot(q,q);
- vec3 flare=vec3(1.,.90,.73)*(exp(-r*16.)*.52+exp(-r*5.)*.27);
+ vec3 flare=vec3(1.,.90,.73)*(exp(-r*10.)*.26+exp(-r*4.)*.22);
  gl_FragColor=vec4(flare*mix(.36,1.,crop)*(1.-smoothstep(.70,1.,r)),1.);
 }
 `;
