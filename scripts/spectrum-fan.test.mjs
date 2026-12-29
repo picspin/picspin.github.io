@@ -18,3 +18,11 @@ test('projected fan grows from every optical exit with the camera progress',()=>
   assert.ok(ribbon(1).slice(1).every((r,i)=>r.target[1]-ribbon(1)[i].target[1]>=42));
  }
 });
+
+test('the ribbon is tangent to the physical exit projection even as targets are fixed',()=>{
+ const headings=exits.map(([x,y])=>[x+24,y-18]);
+ const rays=projectedFan({width:390,height:844,portWidth:129,exits,headings,progress:1});
+ const [x,y]=rays[0].path.match(/ C([0-9.]+) ([0-9.]+)/).slice(1).map(Number);
+ assert.ok(x>exits[0][0]&&y<exits[0][1]);
+ assert.ok(Math.abs((y-exits[0][1])/(x-exits[0][0])+.75)<.004);
+});

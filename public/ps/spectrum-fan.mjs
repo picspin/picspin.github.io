@@ -79,7 +79,7 @@ export function bindSpectrumPorts(ports,{select,highlight}){
 }
 const mix=(a,b,t)=>a+(b-a)*t;
 const curve=(a,b,c,d,t)=>{const u=1-t;return [0,1].map(i=>u*u*u*a[i]+3*u*u*t*b[i]+3*u*t*t*c[i]+t*t*t*d[i]);};
-export function projectedFan({width,height,exits,portWidth,progress}){
+export function projectedFan({width,height,exits,headings,portWidth,progress}){
  const grow=smooth(.805,1,progress);
  const compact=height<580,top=compact?118:Math.max(168,height*.21);
  const bottom=compact?height-25:Math.min(height-116,height*.80),gap=Math.max(1,(bottom-top)/(exits.length-1));
@@ -87,7 +87,11 @@ export function projectedFan({width,height,exits,portWidth,progress}){
  return exits.map((exit,i)=>{
   const target=[mix(exit[0],right,grow),mix(exit[1],top+i*gap,grow)];
   const w=target[0]-exit[0],spread=gap*.43*grow;
-  const a=[exit[0]+w*.32,exit[1]],b=[target[0]-w*.36,target[1]];
+  const h=headings?.[i];
+  // The cubic begins along the projected physical ray; only the tail bends to the UI.
+  const dx=h?h[0]-exit[0]:1,dy=h?h[1]-exit[1]:0,len=Math.hypot(dx,dy)||1;
+  const size=Math.abs(w)*.32;
+  const a=[exit[0]+size*dx/len,exit[1]+size*dy/len],b=[target[0]-w*.36,target[1]];
   const tail=' C'+pt(a)+' '+pt(b)+' '+pt(target);
   const path='M'+pt(exit)+tail;
   const upper=[target[0],target[1]-spread],lower=[target[0],target[1]+spread];

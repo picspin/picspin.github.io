@@ -62,7 +62,7 @@ test('browser: graybox camera, four solar phases, scene continuity, deep link, h
  const scrub=x=>ev("(e=>{e.value="+x+"; e.dispatchEvent(new Event('input'))})(document.querySelector('#hero-p'))");
  const phase=value=>ev("(e=>{e.value='"+value+"';e.dispatchEvent(new Event('change'))})(document.querySelector('#hero-light'))");
  const shot=async label=>{if(process.env.QA_SCREENSHOT){const {data}=await c('Page.captureScreenshot',{format:'png'});await writeFile(process.env.QA_SCREENSHOT+'-'+label+'.png',Buffer.from(data,'base64'));}};
- let maxError=0;
+ let maxError=0;const phases=new Set(),surfacePaths=new Set();
  for(const scene of ['q1','new','full','q3']){
   await scrub(0);await phase(scene);await shot('orbit-'+scene);
   for(const value of [0,.25,.5,.75,.88,.96,1,.88,.75,.5,.25,0]){
@@ -70,13 +70,20 @@ test('browser: graybox camera, four solar phases, scene continuity, deep link, h
    assert.ok(Math.abs(Number(await attr('p'))-value)<1e-7);
    const err=Number(await attr('entryError'));
    maxError=Math.max(maxError,err);assert.ok(err<1,scene+' '+value+': '+err);
-   if(scene==='q1'&&[0,.25,.5,.75,.88,.96,1].includes(value))await shot('p'+(value*100));
+   if(value===1){
+    phases.add(await attr('incidence'));
+    surfacePaths.add(await ev("document.querySelector('.hero3d [data-ray=\"3\"] .channel-ray').getAttribute('d')"));
+    await shot('surface-'+scene);
+   }
+   if(scene==='q1' &&[0,.25,.5,.75,.88,.96,1].includes(value))await shot('p'+(value*100));
   }
  }
+ assert.equal(phases.size,4,'phase changes prism-local incidence');
+ assert.equal(surfacePaths.size,4,'the physical ray changes the visible path');
  console.log('Maximum light-entry alignment error:', maxError.toFixed(6),'CSS px');
  await scrub(0);await phase('now');
  const [cx,cy]=await ev("(()=>{const b=document.querySelector('.hero3d__viewport').getBoundingClientRect();return [b.x+b.width/2,b.y+b.height*.37]})()");
- const bearing=await attr('light');
+ const bearing=await attr('light'),beforeIncidence=await attr('incidence');
  if(wide){
   await c('Input.dispatchMouseEvent',{type:'mousePressed',x:cx,y:cy,button:'left',buttons:1,clickCount:1});
   await c('Input.dispatchMouseEvent',{type:'mouseMoved',x:cx+48,y:cy-34,button:'none',buttons:1});
@@ -90,8 +97,9 @@ test('browser: graybox camera, four solar phases, scene continuity, deep link, h
  }
  assert.notEqual(await attr('light'),bearing,'drag moves sun in the 3D scene');
  assert.equal(await ev("document.querySelector('#hero-light').value"),'manual');
- const locked=await attr('light');
- await scrub(.85);assert.equal(await attr('light'),locked);await scrub(0);
+ const locked=await attr('light'),incidence=await attr('incidence');
+ assert.notEqual(incidence,beforeIncidence);
+ await scrub(.85);assert.equal(await attr('light'),locked);assert.equal(await attr('incidence'),incidence);await scrub(0);
  if(wide){
   await c('Input.dispatchMouseEvent',{type:'mousePressed',x:cx,y:cy,button:'left',clickCount:2});
   await c('Input.dispatchMouseEvent',{type:'mouseReleased',x:cx,y:cy,button:'left',clickCount:2});

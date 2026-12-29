@@ -21,10 +21,16 @@ test('crossing between the two destinations goes through sea level; panel and im
  assert.ok(zero);assert.equal(s.phase,'underwater');
  assert.equal(transition(s,{type:'RETURN',instant:true}).phase,'orbit');
 });
-test('four canonical phases maintain 20° solar elevation and physical entry',()=>{
- for(const light of [[0,0,1],[0,0,-1],[1,0,0],[-1,0,0],[0,1,0]]){
+test('changing solar bearing changes prism-local incidence and dispersion at a sunlit station',()=>{
+ const bearings=[[0,0,1],[0,0,-1],[1,0,0],[-1,0,0],[0,1,0]];
+ const rays=Array.from({length:360},(_,i)=>{const y=1-2*(i+.5)/360,b=i*2.39996323,r=Math.sqrt(1-y*y);return [r*Math.cos(b),y,r*Math.sin(b)]});
+ const signatures=[];
+ for(const light of [...bearings,...rays]){
   const s=station(light);
-  assert.ok(Math.abs((dot(s.normal,s.light)-Math.sin(Math.PI/9)))<1e-10);
+  const elevation=Math.asin(dot(s.normal,s.light))*180/Math.PI;
+  assert.ok(elevation>=10-1e-8&&elevation<=30+1e-8);
+  assert.ok(Math.abs(dot(s.normal,s.matrix[0])+Math.sin(Math.PI/9))<1e-10,'mount stays at its fixed local pitch');
+  assert.ok(s.incoming.every((x,i)=>Math.abs(x+dot(s.light,s.matrix[i]))<1e-10));
   const dir=s.source.map((u,i)=>(u-s.entry[i])/5.7);
   assert.ok(dot(dir,s.light)>.999999999);
   assert.ok(planes.some(face=>Math.abs(dot(face.slice(0,3),s.entryLocal)-face[3])<1e-8));
@@ -36,8 +42,10 @@ test('four canonical phases maintain 20° solar elevation and physical entry',()
    assert.ok(dot(r.exit,r.exit)>1,'exit is above terrain');
   }
   const localSlopes=s.rays.map(r=>dot(r.direction,s.matrix[1])/dot(r.direction,s.matrix[0]));
+  signatures.push([s.incoming[1],s.entryLocal[1],localSlopes[3],localSlopes[0]-localSlopes[6]]);
   assert.ok(localSlopes.every((slope,i)=>i===0||slope<localSlopes[i-1]),'shorter wavelengths deviate farther');
  }
+ for(let k=0;k<4;k++)assert.equal(new Set(signatures.slice(0,4).map(v=>v[k].toFixed(4))).size,4);
  assert.equal(heightAt(.5,4,.25),1);
 });
 test('arbitrary ray path agrees with legacy reference in local coordinates, and rejects invalid origins',()=>{
