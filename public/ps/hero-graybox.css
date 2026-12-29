@@ -135,3 +135,9 @@
  .hero3d__phase-note small{margin-top:0}
 }
 @media(prefers-reduced-motion:reduce){.hero3d__phase-note{animation:none;opacity:.80}}
+/* Keep each Chinese phrase in its own short column; never orphan a glyph. */
+.hero3d[data-ocean-orbit] .hero3d__phase-note:lang(zh):not([hidden]){
+ display:flex;flex-direction:row-reverse;align-items:flex-start;gap:.24rem;writing-mode:horizontal-tb;max-height:none;
+}
+.hero3d__phase-note:lang(zh)>*{writing-mode:vertical-rl;white-space:nowrap;margin:0;line-height:1.48}
+.hero3d__phase-note:lang(zh)>small{font-variant-numeric:tabular-nums}
