@@ -27,7 +27,7 @@ vec3 studio(vec3 v){
  float fill=pow(max(0.,dot(v,normalize(vec3(.68,.29,.60)))),18.);
  float hair=pow(max(0.,dot(v,normalize(vec3(.32,-.76,-.48)))),52.);
  float horizons=1.-smoothstep(.008,.044,abs(v.y+.14*v.x+.15));
- return vec3(.016,.025,.040)+vec3(1.0,.84,.67)*key*1.65+vec3(.66,.84,1.)*fill*.74+vec3(1.,.75,.49)*hair+vec3(.21,.28,.34)*horizons;
+ return vec3(.011,.020,.032)+vec3(.80,.92,1.)*key*1.95+vec3(.52,.76,1.)*fill*.95+vec3(.95,.78,.56)*hair*.7+vec3(.21,.33,.42)*horizons;
 }
 void main(){
  vec2 uv=(gl_FragCoord.xy/shape*2.-1.)*extent;
@@ -47,13 +47,19 @@ void main(){
  float edge=pow(1.-cosine,3.);
  float nearest=1.;
  for(int i=0;i<5;i++){if(i!=faceIn)nearest=min(nearest,abs(faces[i].w-dot(faces[i].xyz,hit)));}
- float thin=exp(-nearest*69.), groove=exp(-nearest*15.);
+ float rear=1.;
+ vec3 through=p+inside*travel;
+ for(int i=0;i<5;i++){if(i!=j2)rear=min(rear,abs(faces[i].w-dot(faces[i].xyz,through)));}
+ float thin=exp(-nearest*100.), groove=exp(-max(0.,nearest-.014)*36.);
+ float innerEdge=exp(-rear*74.);
+ vec3 volume=vec3(.088,.23,.33)*(1.-exp(-travel*2.1));
+ float etch=exp(-abs(hit.y-.015+hit.x*.18)*180.)*smoothstep(.028,.09,nearest)*.045;
  float shoulder=pow(max(0.,dot(global(backN),normalize(vec3(-.21,-.55,-.81)))),38.);
- vec3 sharp=vec3(.94,.91,.84)*thin*.84 + vec3(.65,.72,.78)*groove*.44;
- vec3 glints=front*(.22+.78*F) + transmitted*.21+sharp+vec3(1.,.81,.62)*shoulder*.32;
+ vec3 sharp=vec3(.79,.93,1.)*thin*.93 + vec3(.36,.62,.8)*groove*.37;
+ vec3 glints=front*(.22+.78*F) + transmitted*.23+sharp+vec3(.35,.60,.84)*innerEdge*.58+volume+vec3(etch)+vec3(.76,.84,1.)*shoulder*.35;
  float illumination=clamp(max(glints.r,max(glints.g,glints.b)),0.,1.);
- vec3 rgb=pow(clamp(glints+vec3(.11,.14,.17),0.,1.),vec3(.82));
- float alpha=clamp(.07+.67*illumination+.42*edge+.37*thin,.09,.98);
+ vec3 rgb=pow(clamp(glints+vec3(.025,.048,.073),0.,1.),vec3(.82));
+ float alpha=clamp(.075+.72*illumination+.45*edge+.28*thin,.09,.98);
  pixel=vec4(rgb,alpha*smoothstep(0.,.004,hi-lo));
 }
 `;

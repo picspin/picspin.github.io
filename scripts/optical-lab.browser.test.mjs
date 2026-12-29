@@ -9,7 +9,7 @@ import path from 'node:path';
 import {once} from 'node:events';
 const chrome=[process.env.CHROME_BIN,'/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium-browser','/usr/bin/chromium'].find(x=>x&&existsSync(x));
 const delay=n=>new Promise(r=>setTimeout(r,n));
-test('browser: bench, straight rays, Matrix motion, wave/photon switch and mobile detector', {timeout:68000,skip: !chrome&&!process.env.CI}, async t=>{
+test('browser: lunar prism, straight rays, tidal motion, wave/photon switch and mobile detector', {timeout:68000,skip: !chrome&&!process.env.CI}, async t=>{
  assert.ok(chrome,'Browser CI requires runner Chrome');
  const home=(await readFile('src/home.html','utf8')).replaceAll('__BASE__','');
  const root=path.resolve('public');
@@ -43,11 +43,12 @@ test('browser: bench, straight rays, Matrix motion, wave/photon switch and mobil
  const ev=async expression=>{const r=await c('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});assert.equal(r.exceptionDetails,undefined,JSON.stringify(r.exceptionDetails));return r.result.value};
  const confirm=async expression=>{for(let i=0;i<65;i++){if(await ev(expression))return;await delay(100)}assert.fail(expression)};
  await c('Runtime.enable');
- await c('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
- await c('Emulation.setTouchEmulationEnabled',{enabled:true});
+ const wide=process.env.QA_DESKTOP==='1';
+ await c('Emulation.setDeviceMetricsOverride',{width:wide?1360:390,height:844,deviceScaleFactor:1,mobile:!wide});
+ await c('Emulation.setTouchEmulationEnabled',{enabled:!wide});
  await c('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
  await c('Page.navigate',{url:'http://127.0.0.1:'+app.address().port+'/'});
- await confirm("document.querySelectorAll('.channel-ray').length===7 && !!document.querySelector('.lab-matrix')");
+ await confirm("document.querySelectorAll('.channel-ray').length===7 && !!document.querySelector('.lunar-tide')");
  assert.equal(await ev("document.querySelector('.glass-housing').hasAttribute('data-webgl')"),true,'3D shader compiled');
  assert.equal(await ev("document.querySelectorAll('.lens-panel[data-open]').length"),0);
  assert.equal(await ev("[...document.querySelectorAll('.channel-ray')].every(p=>/^M[\\d. -]+ L[\\d. -]+$/.test(p.getAttribute('d')))"),true,'outgoing ray is a straight segment');
@@ -56,7 +57,7 @@ test('browser: bench, straight rays, Matrix motion, wave/photon switch and mobil
    const {data}=await c('Page.captureScreenshot',{format:'jpeg',quality:38});
    for(const [i,line] of (data.match(/.{1,660}/g)||[]).entries())console.log('OPTICS_QA_JPEG '+i+' '+line);
  }
- const pix="(()=>{const c=document.querySelector('.lab-matrix'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0,s=0;for(let i=3;i<d.length;i+=4){n+=d[i]>10;s=(s+d[i]*(i%1097))>>>0}return [n,s]})()";
+ const pix="(()=>{const c=document.querySelector('.lunar-tide'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0,s=0;for(let i=3;i<d.length;i+=4){n+=d[i]>10;s=(s+d[i]*(i%1097))>>>0}return [n,s]})()";
  const a=await ev(pix);
  assert.ok(a[0]>400,JSON.stringify(a));
  await confirm('('+pix+')[1]!=='+a[1]);
@@ -65,13 +66,20 @@ test('browser: bench, straight rays, Matrix motion, wave/photon switch and mobil
  assert.equal(await ev("!!document.querySelector('.matrix-key')"),false,'Matrix has no separate UI');
  assert.equal(await ev("document.documentElement.scrollWidth===document.documentElement.clientWidth"),true);
  const gap=await ev("(()=>{const r=[...document.querySelectorAll('.beam-port')].map(x=>x.getBoundingClientRect()); return Math.min(...r.slice(1).map((p,i)=>p.top-r[i].top))})()");
- assert.ok(gap>=24,gap);
+ assert.ok(gap>=41,gap);
+ await confirm("!!document.querySelector('.lunar-disc').naturalWidth");
+ assert.equal(await ev("document.querySelectorAll('.channel-band').length"),7);
  if(process.env.QA_SCREENSHOT){
-   const {data}=await c('Page.captureScreenshot',{format:'png'});await writeFile(process.env.QA_SCREENSHOT,Buffer.from(data,'base64'));
+   await ev("document.querySelector('[data-mode=wave]').click()");const {data}=await c('Page.captureScreenshot',{format:'png'});await writeFile(process.env.QA_SCREENSHOT,Buffer.from(data,'base64'));
  }
  const [x,y]=await ev("(()=>{const b=document.querySelector('.beam-port[href=\"#projects\"]').getBoundingClientRect();return [b.x+b.width*.44,b.y+b.height/2]})()");
- await c('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
- await c('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ if(wide){
+  await c('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',clickCount:1});
+  await c('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',clickCount:1});
+ }else{
+  await c('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+  await c('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ }
  await confirm("document.querySelector('#spectrum').hasAttribute('data-flight')");
  await delay(360);
  assert.equal(await ev("document.querySelector('#projects').hasAttribute('data-open')"),false,'let the flight finish first');
@@ -88,7 +96,11 @@ test('browser: bench, straight rays, Matrix motion, wave/photon switch and mobil
  assert.equal(await ev("document.querySelectorAll('.lens-panel[data-open]').length"),0);
  await ev("document.querySelector('.beam-port[href=\"#about\"]').click()");
  await confirm("document.querySelector('#about').hasAttribute('data-open')");
- assert.equal(await ev("document.querySelectorAll('.personal-gallery img').length"),3);
+ const photos=await ev(`Promise.all([...document.querySelectorAll('.personal-gallery img')].map(async img=>{
+  const photo=new Image();photo.src=img.src;await photo.decode();return [photo.naturalWidth,photo.naturalHeight];
+ }))`);
+ assert.equal(photos.length,3);assert.ok(photos[1][0]>photos[1][1]&&photos[2][0]<photos[2][1]);
+ assert.equal(await ev("[...document.querySelectorAll('.personal-gallery img')].every(img=>getComputedStyle(img).objectFit==='contain')"),true);
  assert.match(await ev("document.querySelector('#about').innerText"),/Radiohead/);
  await ev("document.querySelector('#about .back-to-lens').click()");
  const before=await ev("document.querySelector('.channel-ray').getAttribute('d')");
@@ -96,6 +108,6 @@ test('browser: bench, straight rays, Matrix motion, wave/photon switch and mobil
  await confirm("document.querySelector('.channel-ray').getAttribute('d')!=="+JSON.stringify(before));
  await ev("document.querySelector('#lens-motion').click()");
  await confirm("document.documentElement.hasAttribute('data-prism-quiet')");
- assert.equal((await ev(pix))[0],0);
+ await delay(700);const still=await ev(pix);await delay(250);assert.deepEqual(await ev(pix),still);
  assert.deepEqual(errors,[]);
 });

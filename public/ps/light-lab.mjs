@@ -3,12 +3,9 @@
 export function installLightLab({stage, ports, wavelengths, quiet, say, select, highlight}){
  const $=(s,root=document)=>root.querySelector(s);
  const make=(tag,cn)=>{const node=document.createElement(tag);node.className=cn;return node};
- const matrix=make('canvas','lab-matrix');matrix.setAttribute('aria-hidden','true');
- const bench=make('div','optic-bench');bench.setAttribute('aria-hidden','true');
- for(const c of ['bench-floor','lens-foot','lens-post','lens-grip','lens-clamp'])bench.append(make('i',c));
- stage.prepend(bench);stage.prepend(matrix);
+ const tide=make('canvas','lunar-tide');tide.setAttribute('aria-hidden','true');stage.prepend(tide);
  const sampling=make('canvas','light-samples');sampling.setAttribute('aria-hidden','true');stage.append(sampling);
- const bg=matrix.getContext('2d'), fg=sampling.getContext('2d');
+ const bg=tide.getContext('2d'), fg=sampling.getContext('2d');
  const caption=$('.lens-caption',stage);
  const hint=$('.lens-caption>span',stage);
  hint.dataset.en='Drag glass · tap spectrum';hint.dataset.zh='拖动玻璃 · 点击光谱';
@@ -33,42 +30,42 @@ export function installLightLab({stage, ports, wavelengths, quiet, say, select, 
   a.addEventListener('click',()=>select(i));a.addEventListener('focus',()=>highlight(i));a.addEventListener('pointerenter',()=>highlight(i));
  });
  stage.append(loupe);
- let mode='wave',data=null,last=0,elapsed=0,frame=0,onScreen=true,px=-1,gust=0,pending=false,columns=[];
+ let mode='wave',data=null,last=0,elapsed=0,frame=0,onScreen=true,pending=false;
  try{mode=localStorage.getItem('pic-spin-observation')==='particle'?'particle':'wave'}catch{}
  const palette=['#ff7879','#ffab67','#ffde83','#a7f2a6','#71e4e0','#8db5ff','#c297fc'];
- const glyphs='01+−·';
  function sizeCanvas(c,ctx){
   if(!ctx||!data)return;
   const d=Math.min(devicePixelRatio||1,1.5),w=Math.max(1,Math.round(data.w*d)),h=Math.max(1,Math.round(data.h*d));
   if(c.width!==w||c.height!==h){c.width=w;c.height=h;ctx.setTransform(d,0,0,d,0,0)}
  }
  function update(model){
-  const resized=!data||data.w!==model.w||data.h!==model.h;data=model;
-  sizeCanvas(matrix,bg);sizeCanvas(sampling,fg);
-  if(resized)columns=Array.from({length:Math.ceil(data.w/27)},(_,i)=>({x:i*27+8,y:((i*83+13)%Math.max(data.h,1)),v:19+i%6*4}));
+  data=model;
+  sizeCanvas(tide,bg);sizeCanvas(sampling,fg);
   const first=model.targets[0],last=model.targets.at(-1);if(!first||!last)return;
   detector.style.setProperty('--detect-x',first[0]-26+'px');
   detector.style.setProperty('--detect-y',((first[1]+last[1])/2)+'px');
   detector.style.setProperty('--detect-h',Math.max(46,38)+'px');
   draw(0);start();
  }
- function matrixFrame(dt){
+ // Slow waterline contours are an art-directed tide reference, not a tide forecast.
+ function tideFrame(){
   if(!bg)return;
   const {w,h}=data;bg.clearRect(0,0,w,h);
-  if(quiet())return;
-  bg.font='11px ui-monospace, monospace';bg.textAlign='center';
-  for(const [i,c] of columns.entries()){
-   const push=Math.exp(-((c.x-px)*(c.x-px))/8200)*gust*93;
-   c.y=(c.y+(c.v+push)*dt)%(h+176);
-   for(let j=0;j<(i%5===0?13:8);j++){
-    const y=c.y-j*14;if(y<0||y>h)continue;
-    const far=.67+.33*Math.min(1,Math.abs(c.x-w/2)/(w*.35)+Math.abs(y-h/2)/(h*.34));
-    const a=Math.min(.54,(j===0?.45:(.025+.21*(1-j/14)))*far);
-    bg.fillStyle='rgba(105,220,170,'+a+')';
-    bg.fillText(glyphs[(Math.floor(c.y/14)+i*3+j)%glyphs.length],c.x,y);
-   }
+  const phase=quiet()?.5:elapsed*.22;
+  const water=bg.createLinearGradient(0,h*.61,0,h);
+  water.addColorStop(0,'rgba(17,35,52,0)');water.addColorStop(.44,'rgba(18,40,59,.32)');water.addColorStop(1,'rgba(5,10,18,0)');
+  bg.fillStyle=water;bg.fillRect(0,h*.61,w,h*.39);
+  for(let j=0;j<7;j++){
+   const u=j/6, y0=h*(.713+u*u*.198)+6*Math.cos(2*phase), fade=Math.sin(Math.PI*(.10+.78*u));
+   const glint=bg.createLinearGradient(0,0,w,0);
+   glint.addColorStop(0,'transparent');glint.addColorStop(.18,'rgba(105,164,189,'+(.28*fade)+')');
+   glint.addColorStop(.37,'rgba(113,160,182,'+(.13*fade)+')');glint.addColorStop(.67,'rgba(55,102,133,'+(.09*fade)+')');glint.addColorStop(1,'transparent');
+   bg.strokeStyle=glint;bg.lineWidth=.75;bg.beginPath();
+   for(let i=0;i<=50;i++){const k=i/50,x=k*w;
+    const y=y0+(3+12*u)*Math.sin(6.8*k+phase+(1-u)*1.9)+3*u*Math.sin(15*k-phase);
+    if(!i)bg.moveTo(x,y);else bg.lineTo(x,y);
+   }bg.stroke();
   }
-  gust*=Math.pow(.026,dt);
  }
  function mark(a,b,step,phase,color,amp){
   const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);if(l<4)return;
@@ -88,7 +85,7 @@ export function installLightLab({stage, ports, wavelengths, quiet, say, select, 
  }
  function draw(dt){
   if(!data)return;
-  matrixFrame(dt);if(!fg)return;
+  tideFrame();if(!fg)return;
   const {w,h,start,input,insideExit,results,targets}=data;
   fg.clearRect(0,0,w,h);if(quiet())return;
   if(mode==='wave'){
@@ -124,7 +121,7 @@ export function installLightLab({stage, ports, wavelengths, quiet, say, select, 
  function dismiss(){pending=false;loupe.hidden=true;detector.setAttribute('aria-expanded','false')}
  function sync(){
   const chinese=document.documentElement.lang.startsWith('zh');
-  stage.dataset.lightMode=mode;stage.toggleAttribute('data-matrix',!quiet());
+  stage.dataset.lightMode=mode;
   for(const b of [...sw.children]){
    b.textContent=chinese?b.dataset.zh:b.dataset.en;
    b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
@@ -144,7 +141,6 @@ export function installLightLab({stage, ports, wavelengths, quiet, say, select, 
   if(e.target.dataset.mode){mode=e.target.dataset.mode;try{localStorage.setItem('pic-spin-observation',mode)}catch{}}
   sync();
  });
- stage.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;px=e.clientX-stage.getBoundingClientRect().left;gust=Math.min(1.4,gust+.19)},{passive:true});
  if('IntersectionObserver' in window)new IntersectionObserver(([entry])=>{onScreen=entry.isIntersecting;onScreen?start():stop()}).observe(stage);
  document.addEventListener('visibilitychange',()=>{document.hidden?stop():start()});
  sync();
