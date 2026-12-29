@@ -1,10 +1,10 @@
-import {createSpectrumFan,createSpectrumPanels,createSpectrumFlight,bindSpectrumPorts,flightToPanel,makeObservationSwitch,createSpectralSampler,projectedFan} from './spectrum-fan.mjs?v=moon2';
+import {mountCrystal} from './hero-crystal-material.mjs?v=crystal3';
+import {createSpectrumFan,createSpectrumPanels,createSpectrumFlight,bindSpectrumPorts,flightToPanel,makeObservationSwitch,createSpectralSampler,projectedFan} from './spectrum-fan.mjs?v=crystal3';
 import * as T from './vendor/three-r180/three.module.min.js';
 import {initialHero,transition} from './hero-state.mjs?v=a1';
-import {station,heightAt,triangle,prismScale} from './hero-geometry.mjs?v=a2';
+import {station,heightAt,triangle,prismScale} from './hero-geometry.mjs?v=crystal3';
 import {currentMoon,tone} from './lunar-dive.mjs?v=hero3d-a1';
 import {moonBasis,prepareMoonTexture,prepareReliefTexture,moonVertex,moonFrag,waterFrag} from './hero-moon-material.mjs?v=moon2';
-const colors=['#ff746b','#ffa65e','#f9d875','#96e8a6','#6edfed','#80aaff','#c4a4ff'];
 const presets={new:[0,0,-1],q1:[1,0,0],full:[0,0,1],q3:[-1,0,0]}, phases=Object.keys(presets);
 const v=a=>new T.Vector3(...a),up=new T.Vector3(0,1,0);
 const clamp=(x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x));
@@ -33,9 +33,8 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  const ephemeris=()=>{try{return currentMoon();}catch{return {lon:0,lat:0};}};
  let lunarEpoch=ephemeris();
  const mount=new T.Group();mount.name='Prism mount';grayMoon.add(mount);
- const shape=geo(),prism=new T.Mesh(shape,new T.MeshLambertMaterial({color:'#c4d6e7',flatShading:true,transparent:true,opacity:.82}));
- const rim=new T.LineSegments(new T.EdgesGeometry(shape),new T.LineBasicMaterial({color:'#dae7ee',transparent:true,opacity:.75}));
- mount.add(prism,rim);mount.scale.setScalar(prismScale);
+ const crystal=mountCrystal(T,geo(),lunar);
+ mount.add(crystal.mesh,crystal.path);mount.scale.setScalar(prismScale);
  const key=new T.DirectionalLight('#eef6ff',2.5);
  scene.add(new T.AmbientLight('#a8bede',1.5),key);
  const sphere=new T.Mesh(new T.SphereGeometry(.0010,14,10),new T.MeshBasicMaterial({color:'#fff0cd'}));sphere.name='Surface entry point';scene.add(sphere);
@@ -44,14 +43,8 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  const line=new T.Line(lineGeo,new T.LineBasicMaterial({color:'#ffe6b5'}));line.name='Solar ray (illustrative)';line.frustumCulled=false;scene.add(line);
  const shaft=new T.Mesh(new T.CylinderGeometry(.00040,.00040,1,10),new T.MeshBasicMaterial({color:'#fff3d3',transparent:true,opacity:0,depthWrite:false}));
  shaft.name='Solar ray aperture';scene.add(shaft);
- const contact=new T.Mesh(new T.CylinderGeometry(.020,.022,.002,36),new T.MeshLambertMaterial({color:'#3b4659'}));
+ const contact=new T.Mesh(new T.CylinderGeometry(.010,.014,.0015,32),new T.MeshLambertMaterial({color:'#53555a',transparent:true,opacity:.37,depthWrite:false}));
  grayMoon.add(contact);
- const opticalLines=colors.map((color,i)=>{
-  const pos=new T.Float32BufferAttribute(new Float32Array(6),3),g=new T.BufferGeometry();g.setAttribute('position',pos);
-  const mat=new T.LineBasicMaterial({color,transparent:true});
-  const mesh=new T.Line(g,mat);mesh.name='Dispersed optical ray '+i;mesh.frustumCulled=false;scene.add(mesh);
-  return {pos,mesh,mat};
- });
  let pPhase=phases.includes(params.get('phase'))?params.get('phase'):'now';
  let current=station(lunarSun(pPhase)), lastStation=null, state={...initialHero},previous=0,frame=0,visible=true,displayed=0,paused=false,sound,playing=false,disposed=false;
  const panels=[...document.querySelectorAll('.lens-panel')], panelFor=id=> document.getElementById(id==='writing'?'broadcast':id)?.closest('.lens-panel');
@@ -156,9 +149,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   shaft.position.copy(marker).addScaledVector(light.value,.48);
   shaft.quaternion.setFromUnitVectors(up,light.value);shaft.scale.y=.96;
   buf.setXYZ(0,...s.source);buf.setXYZ(1,...s.entry);buf.needsUpdate=true;
-  s.rays.forEach((r,i)=>{
-   const pos=opticalLines[i].pos;pos.setXYZ(0,...s.entry);pos.setXYZ(1,...r.exit);pos.needsUpdate=true;
-  });
+  crystal.setRays(s);
   container.dataset.light=s.light.map(x=>x.toFixed(5)).join(',');
  
  }
@@ -194,8 +185,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   const flip=new T.Quaternion().setFromAxisAngle(up,Math.PI);
   camera.quaternion.copy(q1.slerp(q2,smooth(.045,.60,progress))).multiply(flip);
   camera.updateMatrixWorld();
-  const intensity=smooth(.70,.93,progress);
-  opticalLines.forEach(({mat,mesh})=>{mesh.visible=intensity>0;mat.opacity=intensity*.72;});
+  crystal.frame(camera,smooth(.46,.91,progress));
   shaft.material.opacity=smooth(.34,.70,progress);shaft.visible=shaft.material.opacity>0;
   renderer.render(scene,camera);
   updateSpectrum(st,progress,W,H);
@@ -229,7 +219,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   });
   const input=project(st.entry),insideExit=exits[3];
   const start=project(v(st.entry).addScaledVector(v(st.light),.055).toArray());
-  samples.update({w:W,h:H,start,input,insideExit,results:layout.map((ray,i)=>({...ray,index:st.rays[i].index})),targets:layout.map(r=>r.target)});
+  samples.update({w:W,h:H,start,input,insideExit,insideSamples:false,results:layout.map((ray,i)=>({...ray,index:st.rays[i].index})),targets:layout.map(r=>r.target)});
  }
  function tune(from,dx,dy){
   const y=Math.asin(clamp(from[1],-1,1));
@@ -343,7 +333,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  new MutationObserver(localize).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){if(frame)cancelAnimationFrame(frame);frame=0;if(playing){playing=false;sound.stop();localize();q('#hero-sound').setAttribute('aria-pressed','false');}}else{draw();if(state.p!==state.target||state.v)kick();}});
  setInterval(()=>{if(disposed||state.station||document.hidden)return;lunarEpoch=ephemeris();if(pPhase==='now')current=station(lunarSun('now'));draw()},45000);
- renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();disposed=true;haltFlight();samples.dispose();texture.dispose();reliefMap.dispose();renderer.dispose();style.remove();container.remove();stage.classList.remove('hero3d-enabled');if(playing)sound.stop();import('./spectral-lens.mjs?v=fan1');},{once:true});
+ renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();disposed=true;haltFlight();samples.dispose();texture.dispose();reliefMap.dispose();crystal.dispose();renderer.dispose();style.remove();container.remove();stage.classList.remove('hero3d-enabled');if(playing)sound.stop();import('./spectral-lens.mjs?v=fan1');},{once:true});
  localize();draw();if(location.hash)resolve();
  return true;
 }
