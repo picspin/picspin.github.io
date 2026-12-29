@@ -31,8 +31,9 @@ export function refract(i,normal,n1,n2){
  const disc=1-eta*eta*(1-cosine*cosine);
  return disc<0?null:unit(add(mul(i,eta),mul(n,eta*cosine-Math.sqrt(disc))));
 }
-export function trace(nm,{yawAngle=.29,rollAngle=.02,impact=.27}={}){
- const p=toLocal([-3.5,impact,0],yawAngle,rollAngle), d=toLocal([1,0,0],yawAngle,rollAngle);
+export function trace(nm,{yawAngle=.29,rollAngle=.02,impact=.27,incidence=0}={}){
+ const beam=[Math.cos(incidence),Math.sin(incidence),0];
+ const p=toLocal(add([-3.5,impact,0],[0,-3.5*Math.tan(incidence),0]),yawAngle,rollAngle),d=toLocal(beam,yawAngle,rollAngle);
  const hit=boundary(p,d);if(!hit)return null;
  const n=glassIndex(nm), inside=refract(d,hit.normal,1,n);if(!inside)return null;
  const out=boundary(add(hit.point,mul(inside,.00002)),inside);if(!out)return null;

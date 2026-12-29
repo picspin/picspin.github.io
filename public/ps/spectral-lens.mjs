@@ -1,14 +1,14 @@
-import {trace,wavelengths,projection} from './lens-physics.mjs';
-import {startRenderer} from './lens-render.mjs?v=moonlight-1229';
-import {installLunarLight} from './lunar-light.mjs?v=moonlight-1229';
-import {installLightLab} from './light-lab.mjs?v=moonlight-1229';
+import {trace,wavelengths,projection} from './lens-physics.mjs?v=lunar-dive-1229';
+import {startRenderer} from './lens-render.mjs?v=lunar-dive-1229';
+import {installLunarDive} from './lunar-dive.mjs?v=lunar-dive-1229';
+import {installLightLab} from './light-lab.mjs?v=lunar-dive-1229';
 const $=(s,root=document)=>root.querySelector(s), $$=(s,root=document)=>[...root.querySelectorAll(s)];
 const html=document.documentElement,stage=$('#spectrum'), field=$('#ray-field'), rays=$('#dispersion');
 const canvas=$('#lens-gl'),housing=$('.glass-housing'), grab=$('.lens-grab');
 const incoming=$('#incoming'), halo=$('#incoming-halo'), gradient=$('#white-in'), flight=$('#selection-flight');
 const ports=$$('.beam-port'), panels=$$('.lens-panel'), reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const motion=$('#lens-motion');
-let lab, light=[-.90,.30,.31];
+let lab, dive, light=[-.90,.30,.31];
 const say=(en,zh)=>html.lang.startsWith('zh')?zh:en;
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 let renderer, width=0,height=0,split=0,phaseId,pendingFlight=null,active=null,hot=-1,drag=null,available=[];
@@ -57,16 +57,23 @@ const pxy=(p,k)=>[centerX+p[0]*k,centerY-p[1]*k];
 const pt=p=>p.map(x=>x.toFixed(2)).join(' ');
 
 function paint(){
- if(width<1||height<1)return;
+ if(width<1||height<1||stage.dataset.act!=='prism')return;
  renderer?.(yaw,roll,light);
  if(!renderer) $('.glass-fallback',housing).style.transform='rotate('+roll+'rad) scaleX('+(.78+yaw*.6)+')';
  const box=housing.getBoundingClientRect(), stageBox=stage.getBoundingClientRect();
  const k=box.width/(2*projection);
  centerX=box.left-stageBox.left+box.width/2;centerY=box.top-stageBox.top+box.height/2;
  const mobile=width<680, xend=width*(mobile?.671:.782);
- const paths=wavelengths.map(nm=>trace(nm,{yawAngle:yaw,rollAngle:roll,impact:.27}));
+ // An optical relay maps the celestial bearing to a finite prism aperture.
+ const incidence=.115*light[0]+.045*(light[2]-.30);
+ let bearing=incidence;
+ let paths=wavelengths.map(nm=>trace(nm,{yawAngle:yaw,rollAngle:roll,impact:.27,incidence:bearing}));
+ for(let tries=0;paths.some(x=>!x)&&tries<5;tries++){
+   bearing*=.56;
+   paths=wavelengths.map(nm=>trace(nm,{yawAngle:yaw,rollAngle:roll,impact:.27,incidence:bearing}));
+ }
  const entries=paths.map(r=>r?pxy(r.entry,k):[width*.47,height*.46]);
- const input=entries[3], start=[0,input[1]];
+ const input=entries[3], start=[0,input[1]+Math.tan(bearing)*input[0]];
  const insideExit=paths[3]?pxy(paths[3].exit,k):input;
  for(const line of [incoming,halo])line.setAttribute('d','M'+pt(start)+' L'+pt(input)+' L'+pt(insideExit));
  gradient.setAttribute('x1',start[0]);gradient.setAttribute('y1',start[1]);gradient.setAttribute('x2',insideExit[0]);gradient.setAttribute('y2',insideExit[1]);
@@ -123,7 +130,7 @@ grab.addEventListener('keydown',e=>{
 });
 if('ResizeObserver' in window)new ResizeObserver(resize).observe(stage);else window.addEventListener('resize',resize,{passive:true});
 lab=installLightLab({stage,ports,wavelengths,quiet,say,select,highlight});
-installLunarLight(stage,dir=>{light=dir;paint()});
+dive=installLunarDive(stage,dir=>{light=dir;paint()},()=>{hidePanels();active=null;highlight(-1);if(location.hash)history.replaceState(null,'',location.pathname+location.search);stage.scrollIntoView({behavior:'instant'});},quiet);
 resize();
 function highlight(i){
  hot=i;stage.toggleAttribute('data-hot',i>=0);
@@ -186,9 +193,9 @@ function resolve(){
  let id;try{id=decodeURIComponent(location.hash.slice(1))}catch{id=''}
  const t=document.getElementById(id==='writing'?'broadcast':id);
  const panel=t?.closest('.lens-panel');
- if(panel){reveal(panel,t);return}
+ if(panel){dive?.open(false);reveal(panel,t);return}
  hidePanels();active=null;highlight(-1);
- if(id==='spectrum')stage.scrollIntoView({behavior:'instant'});
+ if(id==='spectrum'){dive?.open(false);stage.scrollIntoView({behavior:'instant'});}
 }
 function close(){
  const prev=ports.find(p=>p.hash==='#'+active?.id);
@@ -197,7 +204,7 @@ function close(){
  stage.scrollIntoView({behavior:'instant'});if(prev)prev.focus({preventScroll:true});
 }
 $$('.back-to-lens').forEach(a=>a.addEventListener('click',e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();close()}));
-$('.lens-header .brand')?.addEventListener('click',e=>{if(!active||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();close()});
+$('.lens-header .brand')?.addEventListener('click',e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();dive?.home()});
 window.addEventListener('hashchange',resolve);window.addEventListener('popstate',resolve);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(active||pendingFlight)&&!document.querySelector('dialog[open]'))close()});
 const ready=()=>{if(location.hash)setTimeout(resolve,100);else resolve()};

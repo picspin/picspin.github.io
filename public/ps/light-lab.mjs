@@ -113,7 +113,7 @@ export function installLightLab({stage, ports, wavelengths, quiet, say, select, 
     // Samples are an animated demonstration of discrete events; arbitrary time scale.
     const u=(elapsed*(.41+(i%3)*.017)+offset)%1;
     if(u<.46){
-     const k=u/.46;glow(start[0]+(input[0]-start[0])*k,input[1],1.45,'#fff8e9',.81);
+     const k=u/.46;glow(start[0]+(input[0]-start[0])*k,start[1]+(input[1]-start[1])*k,1.45,'#fff8e9',.81);
     }else if(u<.53){
      const q=(u-.46)/.07;const t=Math.pow(q,1+(index-1)*.36);
      glow(input[0]+(insideExit[0]-input[0])*t,input[1]+(insideExit[1]-input[1])*t,1.35,'#fff5df',.85);

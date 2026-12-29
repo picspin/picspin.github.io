@@ -9,7 +9,7 @@ import path from 'node:path';
 import {once} from 'node:events';
 const chrome=[process.env.CHROME_BIN,'/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium-browser','/usr/bin/chromium'].find(x=>x&&existsSync(x));
 const delay=n=>new Promise(r=>setTimeout(r,n));
-test('browser: lunar prism, straight rays, tidal motion, wave/photon switch and mobile detector', {timeout:68000,skip: !chrome&&!process.env.CI}, async t=>{
+test('browser: lunar clock, relighting, descent, spectrum, gallery and return', {timeout:68000,skip: !chrome&&!process.env.CI}, async t=>{
  assert.ok(chrome,'Browser CI requires runner Chrome');
  const home=(await readFile('src/home.html','utf8')).replaceAll('__BASE__','');
  const root=path.resolve('public');
@@ -48,7 +48,32 @@ test('browser: lunar prism, straight rays, tidal motion, wave/photon switch and 
  await c('Emulation.setTouchEmulationEnabled',{enabled:!wide});
  await c('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
  await c('Page.navigate',{url:'http://127.0.0.1:'+app.address().port+'/'});
- await confirm("document.querySelectorAll('.channel-ray').length===7 && !!document.querySelector('.lunar-tide')");
+ await confirm("document.querySelector('#lunar-surface')?.hidden===false && !!document.querySelector('#ocean-gl').dataset.ready");
+ assert.equal(await ev("typeof Astronomy.MoonPhase"),'function','pinned ephemeris loaded locally');
+ assert.equal(await ev("getComputedStyle(document.querySelector('#prism-act')).display"),'none');
+ assert.equal(await ev("document.querySelector('#lunar-sound').getAttribute('aria-pressed')"),'false');
+ const moon="(()=>{const c=document.querySelector('#lunar-surface'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let l=0,r=0;for(let y=70;y<360;y+=5)for(let x=38;x<395;x+=5){const v=d[(y*c.width+x)*4];if(x<215)l+=v;else r+=v}return l-r})()";
+ const changeLight=n=>ev("(el=>{el.value="+n+";el.dispatchEvent(new Event('input'))})(document.querySelector('#lunar-angle'))");
+ await changeLight(-90);assert.ok(await ev(moon)>30000);
+ await changeLight(90);assert.ok(await ev(moon)<-30000);
+ await ev("document.querySelector('#lunar-live').click()");
+ assert.ok(await ev("document.querySelector('#moon-state').textContent!=='Light study'"));
+ if(process.env.QA_SCREENSHOT){
+  const ss=await c('Page.captureScreenshot',{format:'png'});await writeFile(process.env.QA_SCREENSHOT+'.moon.png',Buffer.from(ss.data,'base64'));
+ }
+ await changeLight(-70);
+ const [cx,cy]=await ev("(()=>{const b=document.querySelector('.lunar-gesture').getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2]})()");
+ if(wide){
+  for(let i=0;i<3;i++)await c('Input.dispatchMouseEvent',{type:'mouseWheel',x:cx,y:cy,deltaX:0,deltaY:240});
+ }else{
+  const touch=d=>[{x:cx-d,y:cy,id:1},{x:cx+d,y:cy,id:2}];
+  await c('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:touch(22)});
+  await c('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:touch(76)});
+  await c('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ }
+ await confirm("document.querySelector('#spectrum').dataset.act==='dive'");
+ await confirm("document.querySelector('#spectrum').dataset.act==='prism'");
+ assert.equal(await ev("getComputedStyle(document.querySelector('#lunar-act')).display"),'none');
  assert.equal(await ev("document.querySelector('.glass-housing').hasAttribute('data-webgl')"),true,'3D shader compiled');
  assert.equal(await ev("document.querySelectorAll('.lens-panel[data-open]').length"),0);
  assert.equal(await ev("[...document.querySelectorAll('.channel-ray')].every(p=>/^M[\\d. -]+ L[\\d. -]+$/.test(p.getAttribute('d')))"),true,'outgoing ray is a straight segment');
@@ -57,17 +82,12 @@ test('browser: lunar prism, straight rays, tidal motion, wave/photon switch and 
    const {data}=await c('Page.captureScreenshot',{format:'jpeg',quality:38});
    for(const [i,line] of (data.match(/.{1,660}/g)||[]).entries())console.log('OPTICS_QA_JPEG '+i+' '+line);
  }
- const pix="(()=>{const c=document.querySelector('.lunar-tide'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0,s=0;for(let i=3;i<d.length;i+=4){n+=d[i]>10;s=(s+d[i]*(i%1097))>>>0}return [n,s]})()";
- const a=await ev(pix);
- assert.ok(a[0]>400,JSON.stringify(a));
- await confirm('('+pix+')[1]!=='+a[1]);
  await ev("document.querySelector('[data-mode=particle]').click()");
  assert.equal(await ev("document.querySelector('#spectrum').dataset.lightMode"),'particle');
  assert.equal(await ev("!!document.querySelector('.matrix-key')"),false,'Matrix has no separate UI');
  assert.equal(await ev("document.documentElement.scrollWidth===document.documentElement.clientWidth"),true);
  const gap=await ev("(()=>{const r=[...document.querySelectorAll('.beam-port')].map(x=>x.getBoundingClientRect()); return Math.min(...r.slice(1).map((p,i)=>p.top-r[i].top))})()");
  assert.ok(gap>=41,gap);
- await confirm("!!document.querySelector('.lunar-disc').naturalWidth");
  assert.equal(await ev("document.querySelectorAll('.channel-band').length"),7);
  if(process.env.QA_SCREENSHOT){
    await ev("document.querySelector('[data-mode=wave]').click()");const {data}=await c('Page.captureScreenshot',{format:'png'});await writeFile(process.env.QA_SCREENSHOT,Buffer.from(data,'base64'));
@@ -108,24 +128,12 @@ test('browser: lunar prism, straight rays, tidal motion, wave/photon switch and 
  await confirm("document.querySelector('.channel-ray').getAttribute('d')!=="+JSON.stringify(before));
  await ev("document.querySelector('#lens-motion').click()");
  await confirm("document.documentElement.hasAttribute('data-prism-quiet')");
- await confirm('new Promise(resolve=>{const a='+pix+';setTimeout(()=>resolve(JSON.stringify(a)===JSON.stringify('+pix+')),250)})');
- const still=await ev(pix);
- await confirm("!document.querySelector('#lunar-surface').hidden");
- const moonPixels="(()=>{const c=document.querySelector('#lunar-surface'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let l=0,r=0;for(let y=55;y<250;y+=3)for(let x=28;x<292;x+=3){const v=d[(y*c.width+x)*4];if(x<160)l+=v;else r+=v}return l-r})()";
- assert.ok(await ev(moonPixels)>3000,'Moon starts illuminated from the left');
- await ev("(()=>{const range=document.querySelector('#lunar-angle');range.value=75;range.dispatchEvent(new Event('input',{bubbles:true}));})()");
- await confirm('('+moonPixels+') < -3000');
- assert.notDeepEqual(await ev(pix),still,'silver reflection follows the light even with motion off');
- const [mx,my]=await ev("(()=>{const b=document.querySelector('.moon-drag').getBoundingClientRect();return [b.x+b.width*.75,b.y+b.height*.37]})()");
- if(wide){
-  await c('Input.dispatchMouseEvent',{type:'mousePressed',x:mx,y:my,button:'left',clickCount:1});
-  await c('Input.dispatchMouseEvent',{type:'mouseMoved',x:mx-142,y:my,buttons:1});
-  await c('Input.dispatchMouseEvent',{type:'mouseReleased',x:mx-142,y:my,button:'left',clickCount:1});
- }else{
-  await c('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:mx,y:my}]});
-  await c('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:mx-142,y:my}]});
-  await c('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
- }
- await confirm('('+moonPixels+') > 3000');
+ const pathBefore=await ev("document.querySelector('#incoming').getAttribute('d')");
+ await ev("document.querySelector('.lunar-back').click()");
+ await confirm("document.querySelector('#spectrum').dataset.act==='moon'");
+ await changeLight(92);
+ await ev("document.querySelector('.lunar-dive').click()");
+ await confirm("document.querySelector('#spectrum').dataset.act==='prism'");
+ assert.notEqual(await ev("document.querySelector('#incoming').getAttribute('d')"),pathBefore,'light direction survives descent and changes the traced beam');
  assert.deepEqual(errors,[]);
 });
