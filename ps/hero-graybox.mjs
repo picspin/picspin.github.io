@@ -1,8 +1,8 @@
 import {mountCrystal} from './hero-crystal-material.mjs?v=crystal3';
-import {createSpectrumFan,createSpectrumPanels,createSpectrumFlight,bindSpectrumPorts,flightToPanel,makeObservationSwitch,createSpectralSampler,projectedFan} from './spectrum-fan.mjs?v=crystal3';
+import {createSpectrumFan,createSpectrumPanels,createSpectrumFlight,bindSpectrumPorts,flightToPanel,makeObservationSwitch,createSpectralSampler,projectedFan} from './spectrum-fan.mjs?v=incidence4';
 import * as T from './vendor/three-r180/three.module.min.js';
 import {initialHero,transition} from './hero-state.mjs?v=a1';
-import {station,heightAt,triangle,prismScale} from './hero-geometry.mjs?v=crystal3';
+import {station,heightAt,triangle,prismScale,nominalExit} from './hero-geometry.mjs?v=incidence4';
 import {currentMoon,tone} from './lunar-dive.mjs?v=hero3d-a1';
 import {moonBasis,prepareMoonTexture,prepareReliefTexture,moonVertex,moonFrag,waterFrag} from './hero-moon-material.mjs?v=moon2';
 const presets={new:[0,0,-1],q1:[1,0,0],full:[0,0,1],q3:[-1,0,0]}, phases=Object.keys(presets);
@@ -176,9 +176,11 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   camera.position.copy(p.multiplyScalar(1+height));
   camera.near=Math.max(.0017,height*.022);camera.updateProjectionMatrix();
   look.position.copy(camera.position);look.up.copy(up);look.lookAt(0,-.785,0);q1.copy(look.quaternion);
-  const target=v(st.center).addScaledVector(v(st.rays[3].direction),aspect<.8?.019:.028);
+  // Keep composition tied to the cradle, not to the outgoing green ray.
+  const bearing=v(st.matrix[0]).multiplyScalar(nominalExit[0]).addScaledVector(v(st.matrix[1]),nominalExit[1]);
+  const target=v(st.center).addScaledVector(bearing,aspect<.8?.019:.028);
   const forward=target.clone().sub(camera.position).normalize();
-  const right=v(st.rays[3].direction).addScaledVector(forward,-forward.dot(v(st.rays[3].direction))).normalize();
+  const right=bearing.clone().addScaledVector(forward,-forward.dot(bearing)).normalize();
   look.up.copy(right.cross(forward));
   look.lookAt(target);q2.copy(look.quaternion);
   // Object3D looks +Z; a camera looks -Z. Use the native camera look-at convention.
@@ -193,6 +195,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   slider.value=String(dx);q('#hero-p-number').textContent=dx.toFixed(2);
   phase.disabled=progress>.002;
   viewport.classList.toggle('hero3d__viewport--aim',state.phase==='orbit');
+  container.dataset.incidence=(Math.atan2(st.incoming[1],st.incoming[0])*180/Math.PI).toFixed(3);
   const entry=mount.localToWorld(v(st.entryLocal));
   edgeScreen.copy(entry).project(camera);
   beamScreen.set(buf.getX(1),buf.getY(1),buf.getZ(1)).project(camera);
@@ -211,7 +214,8 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   fan.setAttribute('viewBox',`0 0 ${W} ${H}`);
   const project=world=>{const point=v(world).project(camera);return [(point.x+1)*W*.5,(1-point.y)*H*.5];};
   const exits=st.rays.map(r=>project(r.exit));
-  const layout=projectedFan({width:W,height:H,exits,portWidth:ports[0].offsetWidth,progress:quiet()?1:progress});
+  const headings=st.rays.map(r=>project(v(r.exit).addScaledVector(v(r.direction),.021).toArray()));
+  const layout=projectedFan({width:W,height:H,exits,headings,portWidth:ports[0].offsetWidth,progress:quiet()?1:progress});
   optics={ribbons:layout,width:W,height:H};
   layout.forEach(({target,path,hit,band},i)=>{
    fanFX.setPath(i,path,hit);fanFX.setBand(i,band);
