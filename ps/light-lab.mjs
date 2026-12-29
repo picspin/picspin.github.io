@@ -8,7 +8,7 @@ export function installLightLab({stage, ports, wavelengths, quiet, say, select, 
  const bg=tide.getContext('2d'), fg=sampling.getContext('2d');
  const caption=$('.lens-caption',stage);
  const hint=$('.lens-caption>span',stage);
- hint.dataset.en='Drag glass · tap spectrum';hint.dataset.zh='拖动玻璃 · 点击光谱';
+ hint.dataset.en='Drag crystal · tap spectrum';hint.dataset.zh='拖动棱镜 · 点击光谱';
  const scale=$('.lens-scale',stage);
  scale.dataset.en='Dispersion enlarged · illustrative phase and detections';
  scale.dataset.zh='色散角放大 · 相位与探测事件为示意';
@@ -50,22 +50,37 @@ export function installLightLab({stage, ports, wavelengths, quiet, say, select, 
  // Slow waterline contours are an art-directed tide reference, not a tide forecast.
  function tideFrame(){
   if(!bg)return;
-  const {w,h}=data;bg.clearRect(0,0,w,h);
-  const phase=quiet()?.5:elapsed*.22;
-  const water=bg.createLinearGradient(0,h*.61,0,h);
-  water.addColorStop(0,'rgba(17,35,52,0)');water.addColorStop(.44,'rgba(18,40,59,.32)');water.addColorStop(1,'rgba(5,10,18,0)');
-  bg.fillStyle=water;bg.fillRect(0,h*.61,w,h*.39);
-  for(let j=0;j<7;j++){
-   const u=j/6, y0=h*(.713+u*u*.198)+6*Math.cos(2*phase), fade=Math.sin(Math.PI*(.10+.78*u));
-   const glint=bg.createLinearGradient(0,0,w,0);
-   glint.addColorStop(0,'transparent');glint.addColorStop(.18,'rgba(105,164,189,'+(.28*fade)+')');
-   glint.addColorStop(.37,'rgba(113,160,182,'+(.13*fade)+')');glint.addColorStop(.67,'rgba(55,102,133,'+(.09*fade)+')');glint.addColorStop(1,'transparent');
-   bg.strokeStyle=glint;bg.lineWidth=.75;bg.beginPath();
-   for(let i=0;i<=50;i++){const k=i/50,x=k*w;
-    const y=y0+(3+12*u)*Math.sin(6.8*k+phase+(1-u)*1.9)+3*u*Math.sin(15*k-phase);
-    if(!i)bg.moveTo(x,y);else bg.lineTo(x,y);
-   }bg.stroke();
+  const {w,h,light,centerX,centerY}=data;
+  const [lx,,lz]=light;bg.clearRect(0,0,w,h);
+  const phase=quiet()?.5:elapsed*.38;
+  const horizon=h*.685;
+  const axis=w*(w<680?.25:.33)+w*.082*lx;
+  const prismX=centerX+w*.024*lx;
+  const gain=.19+.38*Math.max(0,lz);
+  const water=bg.createLinearGradient(0,horizon,w*.008,h);
+  water.addColorStop(0,'rgba(16,23,28,0)');water.addColorStop(.28,'rgba(21,32,40,.54)');water.addColorStop(1,'rgba(4,7,11,0)');
+  bg.fillStyle=water;bg.fillRect(0,horizon,w,h-horizon);
+  // A broken specular path on water, broadened towards the camera.
+  const shore=3.7*Math.cos(2*phase), twoPi=Math.PI*2;
+  for(let j=0;j<37;j++){
+   const depth=j/36, y0=horizon+10+depth**1.46*(h*.252)+shore;
+   const wave=Math.sin(j*2.17-phase*1.31)+.36*Math.sin(j*4.33+phase);
+   for(let k=0;k<2;k++){
+    const center=(k?prismX:axis)+wave*(5+depth*29);
+    const r=w*((k?.052:.076)+depth*.108)*(.64+.30*Math.cos(j*2.45+phase));
+    const fade=(.43+.57*Math.cos(j*2.72-phase)**2)*Math.sin(Math.PI*(.12+.8*depth));
+    const glow=bg.createLinearGradient(center-r,0,center+r,0);
+    const alpha=gain*fade*(k?.37:.55);
+    glow.addColorStop(0,'transparent');glow.addColorStop(.47,'rgba(183,205,223,'+alpha+')');glow.addColorStop(1,'transparent');
+    bg.strokeStyle=glow;bg.lineWidth=.58+depth*.65;
+    bg.beginPath();bg.moveTo(center-r,y0);bg.quadraticCurveTo(center,y0-2.7*Math.sin(depth*twoPi+phase),center+r,y0+wave*2);bg.stroke();
+   }
   }
+  // Subtle reflected facets connect the elevated crystal with the waterline.
+  const reflection=bg.createRadialGradient(prismX,horizon+8,1,prismX,horizon+8,Math.min(115,w*.15));
+  reflection.addColorStop(0,'rgba(203,217,228,'+((.30+gain)*.15)+')');reflection.addColorStop(1,'transparent');
+  bg.save();bg.translate(0,(horizon+8)*.78);bg.scale(1,.22);
+  bg.fillStyle=reflection;bg.fillRect(0,horizon-115,w,240);bg.restore();
  }
  function mark(a,b,step,phase,color,amp){
   const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);if(l<4)return;

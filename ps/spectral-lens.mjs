@@ -1,13 +1,14 @@
 import {trace,wavelengths,projection} from './lens-physics.mjs';
-import {startRenderer} from './lens-render.mjs?v=farside-1229';
-import {installLightLab} from './light-lab.mjs?v=farside-1229';
+import {startRenderer} from './lens-render.mjs?v=moonlight-1229';
+import {installLunarLight} from './lunar-light.mjs?v=moonlight-1229';
+import {installLightLab} from './light-lab.mjs?v=moonlight-1229';
 const $=(s,root=document)=>root.querySelector(s), $$=(s,root=document)=>[...root.querySelectorAll(s)];
 const html=document.documentElement,stage=$('#spectrum'), field=$('#ray-field'), rays=$('#dispersion');
 const canvas=$('#lens-gl'),housing=$('.glass-housing'), grab=$('.lens-grab');
 const incoming=$('#incoming'), halo=$('#incoming-halo'), gradient=$('#white-in'), flight=$('#selection-flight');
 const ports=$$('.beam-port'), panels=$$('.lens-panel'), reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const motion=$('#lens-motion');
-let lab;
+let lab, light=[-.90,.30,.31];
 const say=(en,zh)=>html.lang.startsWith('zh')?zh:en;
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 let renderer, width=0,height=0,split=0,phaseId,pendingFlight=null,active=null,hot=-1,drag=null,available=[];
@@ -57,7 +58,7 @@ const pt=p=>p.map(x=>x.toFixed(2)).join(' ');
 
 function paint(){
  if(width<1||height<1)return;
- renderer?.(yaw,roll);
+ renderer?.(yaw,roll,light);
  if(!renderer) $('.glass-fallback',housing).style.transform='rotate('+roll+'rad) scaleX('+(.78+yaw*.6)+')';
  const box=housing.getBoundingClientRect(), stageBox=stage.getBoundingClientRect();
  const k=box.width/(2*projection);
@@ -96,7 +97,7 @@ function paint(){
  }
  $('#fan-mask-left').setAttribute('offset',Math.max(0,(centerX+22)/width));
  $('#fan-mask-mid').setAttribute('offset',Math.min(.99,(centerX*.45+xend*.55)/width));
- lab?.update({w:width,h:height,start,input,insideExit,results:result,targets:available});
+ lab?.update({w:width,h:height,start,input,insideExit,results:result,targets:available,light,centerX,centerY});
 
  split=xend;
 }
@@ -122,6 +123,7 @@ grab.addEventListener('keydown',e=>{
 });
 if('ResizeObserver' in window)new ResizeObserver(resize).observe(stage);else window.addEventListener('resize',resize,{passive:true});
 lab=installLightLab({stage,ports,wavelengths,quiet,say,select,highlight});
+installLunarLight(stage,dir=>{light=dir;paint()});
 resize();
 function highlight(i){
  hot=i;stage.toggleAttribute('data-hot',i>=0);
