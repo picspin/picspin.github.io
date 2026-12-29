@@ -25,3 +25,8 @@ img = np.zeros((n,n,4),dtype=np.uint8)
 img[:,:,:3] = (255*np.clip(L[:,:,None]*np.array([.77,.90,1.06]),0,1)).astype(np.uint8)
 img[:,:,3] = (255*np.clip((1-r)*n/1.7+.5,0,1)).astype(np.uint8)
 Image.fromarray(img).save(destination,quality=85,method=6)
+
+if len(sys.argv)>3:
+    albedo_only = (255*np.clip(albedo,0,1)).astype(np.uint8)
+    img[:,:,:3] = albedo_only[:,:,None]
+    Image.fromarray(img).save(sys.argv[3],quality=86,method=6)

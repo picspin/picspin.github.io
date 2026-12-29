@@ -176,3 +176,32 @@ body{background:#05080d!important}
  .lens-scale{bottom:max(7px,env(safe-area-inset-bottom))}
 }
 @media(max-height:515px) and (orientation:landscape){.beam-port{height:34px}}
+
+/* Relit Far Side: silver lunar fill, untinted crystal, and a shared water plane. */
+.lens-stage{--moon-x:33%;--moon-y:35%;--moon-d:min(35vw,48svh,485px);--prism-x:47%;--prism-y:51%;--glass-size:min(clamp(196px,28vw,365px),48svh);
+ background:radial-gradient(ellipse at 38% 65%,#171f28 1%,#0c111a 33%,#04070c 78%);}
+.lunar-tide{z-index:1}
+.lunar-scene{background:radial-gradient(ellipse at var(--moon-x) 68%,rgb(91 112 133 / calc(var(--illum,.45)*.16)),transparent 52%)}
+.lunar-disc,.moon-drag{left:var(--moon-x);top:var(--moon-y);width:var(--moon-d);height:var(--moon-d);opacity:.86;transform:translate(-50%,-50%)}
+.lunar-disc{filter:drop-shadow(0 0 23px #bfddf014)}
+.lunar-disc[hidden],.lunar-albedo[hidden]{display:none}
+.moon-drag{position:absolute;border-radius:50%;touch-action:none;cursor:ew-resize;z-index:1}
+.lens-aura{z-index:1;background:radial-gradient(ellipse at var(--prism-x) 62%,#a9bbcb0f,transparent 34%)}
+.glass-housing{z-index:2;filter:drop-shadow(0 1px 8px #c8d6e22b) drop-shadow(0 9px 31px #020508a8)}
+.glass-fallback{filter:grayscale(.85)}
+.ray-field .incoming-halo{opacity:.33;stroke-width:7}
+.ray-field .channel-band{opacity:.23}
+.spectral-channel[data-lit] .channel-band{opacity:.58}
+.lunar-control{position:absolute;bottom:max(env(safe-area-inset-bottom),24px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.65rem;z-index:5;color:#bdc7d2;font:500 .79rem system-ui;white-space:nowrap;}
+#lunar-angle{width:clamp(62px,10vw,155px);margin:0;accent-color:#becddd;cursor:ew-resize}
+#lunar-angle:focus-visible{outline:1px solid #d8e1eb;outline-offset:5px}
+@media(max-width:679px){
+ .lens-stage{--moon-x:29%;--moon-y:31%;--moon-d:min(71vw,38svh,345px);--prism-x:43%;--prism-y:46%;--glass-size:min(clamp(163px,53vw,235px),48svh)}
+ .lunar-control{bottom:max(82px,calc(env(safe-area-inset-bottom) + 66px));left:15px;transform:none}
+}
+@media(max-height:515px) and (orientation:landscape){.lunar-control{left:auto;right:18px;bottom:26px;transform:none}}
+#lunar-angle{appearance:none;-webkit-appearance:none;background:transparent;height:30px;width:clamp(100px,10vw,150px)}
+#lunar-angle::-webkit-slider-runnable-track{height:2px;border-radius:20px;background:#556370}
+#lunar-angle::-moz-range-track{height:2px;border-radius:20px;background:#556370}
+#lunar-angle::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;margin-top:-5px;width:12px;height:12px;border:1px solid #dee5ec;border-radius:50%;background:#adbbc9;box-shadow:0 0 9px #cbd9e330}
+#lunar-angle::-moz-range-thumb{width:10px;height:10px;border:1px solid #dee5ec;border-radius:50%;background:#adbbc9}
