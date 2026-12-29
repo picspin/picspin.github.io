@@ -108,7 +108,8 @@ test('browser: lunar prism, straight rays, tidal motion, wave/photon switch and 
  await confirm("document.querySelector('.channel-ray').getAttribute('d')!=="+JSON.stringify(before));
  await ev("document.querySelector('#lens-motion').click()");
  await confirm("document.documentElement.hasAttribute('data-prism-quiet')");
- await delay(700);const still=await ev(pix);await delay(250);assert.deepEqual(await ev(pix),still);
+ await confirm('new Promise(resolve=>{const a='+pix+';setTimeout(()=>resolve(JSON.stringify(a)===JSON.stringify('+pix+')),250)})');
+ const still=await ev(pix);
  await confirm("!document.querySelector('#lunar-surface').hidden");
  const moonPixels="(()=>{const c=document.querySelector('#lunar-surface'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let l=0,r=0;for(let y=55;y<250;y+=3)for(let x=28;x<292;x+=3){const v=d[(y*c.width+x)*4];if(x<160)l+=v;else r+=v}return l-r})()";
  assert.ok(await ev(moonPixels)>3000,'Moon starts illuminated from the left');
