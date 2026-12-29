@@ -15,6 +15,7 @@ function geo(){const s=new T.Shape();triangle.forEach(([x,y],i)=>i?s.lineTo(x,y)
 
 export async function mountGraybox(stage,params=new URLSearchParams(location.search)){
  if(!stage)return false;
+ const debug=params.get('debug')==='1';
  let renderer;
  try{renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});}catch{return false;}
  const {texture,textured}=await prepareMoonTexture(T);
@@ -45,7 +46,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  let current=station(lunarSun(pPhase)), lastStation=null, state={...initialHero},previous=0,frame=0,visible=true,displayed=0,paused=false,sound,playing=false,disposed=false;
  const panels=[...document.querySelectorAll('.lens-panel')], panelFor=id=> document.getElementById(id==='writing'?'broadcast':id)?.closest('.lens-panel');
  const q=s=>container.querySelector(s);
- const container=document.createElement('div');container.className='hero3d';container.dataset.moonAlbedo=textured?'world':'fallback';
+ const container=document.createElement('div');container.className='hero3d';container.toggleAttribute('data-debug',debug);container.dataset.moonAlbedo=textured?'world':'fallback';
  container.innerHTML=`
  <div class="hero3d__viewport" role="group" tabindex="0" aria-label="Moon: arrow keys adjust light"></div>
  <div class="hero3d__title"></div>
@@ -60,12 +61,25 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  <nav class="hero3d__links" aria-label="Portfolio" hidden></nav>
  <div class="hero3d__toolbar">
   <label for="hero-p"><span>p</span><input id="hero-p" type="range" min="0" max="1" step=".001" value="0"><output id="hero-p-number">0.00</output></label>
-  <div class="hero3d__actions"><button type="button" id="hero-go"></button><button type="button" id="hero-stop"></button><button type="button" id="hero-sound" aria-pressed="false"></button></div>
-  <p class="hero3d__hint"></p>
+  <div class="hero3d__actions"><button type="button" id="hero-go"></button>
+   <details class="hero3d__settings"${debug?' open':''}><summary></summary>
+    <div><button type="button" id="hero-stop"></button><button type="button" id="hero-sound" aria-pressed="false"></button></div>
+   </details>
+  </div>
+  <p class="hero3d__hint" id="hero3d-hint"></p>
  </div>`;
  const viewport=q('.hero3d__viewport'), slider=q('#hero-p'), phase=q('#hero-light'), links=q('.hero3d__links');
- const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./hero-graybox.css?v=fan1',import.meta.url);
- document.head.append(style);stage.classList.add('hero3d-enabled');stage.append(container);
+ const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./hero-graybox.css?v=lunar-release1',import.meta.url);
+ const styled=await new Promise(resolve=>{
+  const timer=setTimeout(()=>resolve(false),4000);
+  style.onload=()=>{clearTimeout(timer);resolve(true)};
+  style.onerror=()=>{clearTimeout(timer);resolve(false)};
+  document.head.append(style);
+ });
+ if(!styled){
+  style.remove();beam.dispose();crystal.dispose();texture.dispose();reliefMap.dispose();renderer.dispose();return false;
+ }
+ stage.classList.add('hero3d-enabled');stage.append(container);
  viewport.append(renderer.domElement);renderer.domElement.setAttribute('aria-hidden','true');
  const fan=q('.hero3d__fan');
  const channels=[...document.querySelectorAll('.beam-port')].map((link,i)=>{
@@ -123,10 +137,13 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   ['Now','New Moon','First quarter','Full Moon','Last quarter','Manual'].forEach((s,i)=>phase.options[i].textContent=zh?['此刻','新月','上弦','满月','下弦','手动'][i]:s);
   const down=state.target>.5 || state.p>=.99;
   words('#hero-go',down?'Ascend':'Dive',down?'返回海上':'下潜月面');
-  words('#hero-stop',paused?'Resume':'Pause',paused?'继续':'暂停');
+  words('.hero3d__settings summary','Options','选项');
+  links.setAttribute('aria-label',zh?'站点导航':'Portfolio');
+  words('#hero-stop',paused?'Resume motion':'Pause motion',paused?'恢复动效':'暂停动效');
   words('#hero-sound',playing?'Sound on':'Sound off',playing?'声音开':'声音关');
   const orbit=state.phase==='orbit';
   words('.hero3d__hint',orbit?'Drag the Moon or use arrow keys to aim sunlight. Pinch or double-click to dive.':'Optical rays are illustrative; dispersion is widened toward the cards.',orbit?'拖动月面调光，也可用方向键。双指缩放或双击下潜。':'光路为示意；靠近卡片处的色散被放大。');
+  viewport.setAttribute('aria-describedby','hero3d-hint');
   viewport.setAttribute('aria-label',zh?'月面：用方向键调光，双击下潜':'Moon: arrow keys adjust light; double-click to dive');
   for(let i=0;i<channels.length;i++){const {a,caption,wave}=channels[i];caption.textContent=zh?a.dataset.zh:a.dataset.en;wave.textContent=current.rays[i].nm+' nm';}
   slider.setAttribute('aria-label',zh?'镜头进度':'Camera progress');
@@ -343,6 +360,8 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  window.addEventListener('popstate',()=>{if(!disposed)resolve()});window.addEventListener('hashchange',()=>{if(!disposed)resolve()});
  document.addEventListener('keydown',e=>{
   if(disposed||e.key!=='Escape'||document.querySelector('dialog[open]'))return;
+  const menu=q('.hero3d__settings');
+  if(!debug&&menu.open){menu.open=false;menu.querySelector('summary').focus();return;}
   if(flying.active||state.panel){
    const previous=ports.find(p=>p.hash===location.hash);
    haltFlight();showPanel(null);history.replaceState(null,'','#spectrum');scrollStage();previous?.focus({preventScroll:true});
