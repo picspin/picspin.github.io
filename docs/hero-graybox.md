@@ -7,3 +7,9 @@ Default remains the Lunar Dive hero. Try `/?hero=3d`. This is an acceptance buil
 - The `p` slider scrubs directly; buttons, wheel, keyboard and touch pinch also work. Presets cover four canonical lighting directions; Now uses the existing ephemeris. The Sun and station stay locked through the descent. The visible ray is illustrative, and gravity is not applied to ray bending. General prism-local Snell entry/exit is validated and shares the old half-spaces, but this preview deliberately does not render the outgoing fan or simulate optics outside those physical surfaces.
 - Content links at the surface are plain DOM links; projected color anchors, texture/relief, crystal materials, and phased reveals are later steps. Plain hash URLs and the default hero remain usable. WebGL failure uses the working legacy hero.
 - The existing blog index, JSON Feed and legacy `/blog.json` remain unchanged. The latter uses `url_title` + `visible` and is not the same as `/feed.json`; legacy entries must be joined to existing canonical /blog/ routes when the undersea cards are implemented. Neither source is fetched by this graybox.
+
+## Optical preview: manual sun and seven channels
+
+Drag directly across the Moon in orbit (mouse or single touch), or focus the viewport and use the arrow keys. This replaces the current-time sun with a manual direction used by the Moon, reflection, and incoming beam. Start the descent to lock that direction and the prism station. Select Now to restore current-time lighting back in orbit.
+
+Seven local Snell/Cauchy traces run from one entrance to their individual exit points and continue as straight rays above the ground. Near the cards the projected paths widen as an explicitly illustrative visual guide; the colored UI curves are not physical trajectories. Each wavelength links to the existing bilingual section and retains its hash/keyboard navigation. Opt-in via `?hero=3d`; the default renderer remains unchanged.

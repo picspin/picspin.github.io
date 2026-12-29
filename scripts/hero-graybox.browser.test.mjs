@@ -70,6 +70,21 @@ test('browser: graybox camera, four solar phases, scene continuity, deep link, h
  console.log('Maximum light-entry alignment error:', maxError.toFixed(6),'CSS px');
  await scrub(0);await phase('now');
  const [cx,cy]=await ev("(()=>{const b=document.querySelector('.hero3d__viewport').getBoundingClientRect();return [b.x+b.width/2,b.y+b.height*.37]})()");
+ const bearing=await attr('light');
+ if(wide){
+  await c('Input.dispatchMouseEvent',{type:'mousePressed',x:cx,y:cy,button:'left',buttons:1,clickCount:1});
+  await c('Input.dispatchMouseEvent',{type:'mouseMoved',x:cx+48,y:cy-34,button:'none',buttons:1});
+  await c('Input.dispatchMouseEvent',{type:'mouseReleased',x:cx+48,y:cy-34,button:'left',clickCount:1});
+ }else{
+  const pt=(dx,dy)=>[{x:cx+dx,y:cy+dy,id:1}];
+  await c('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:pt(0,0)});
+  await c('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:pt(46,-36)});
+  await c('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ }
+ assert.notEqual(await attr('light'),bearing,'drag moves sun in the 3D scene');
+ assert.equal(await ev("document.querySelector('#hero-light').value"),'manual');
+ const locked=await attr('light');
+ await scrub(.85);assert.equal(await attr('light'),locked);await scrub(0);
  if(wide){
   await c('Input.dispatchMouseEvent',{type:'mousePressed',x:cx,y:cy,button:'left',clickCount:2});
   await c('Input.dispatchMouseEvent',{type:'mouseReleased',x:cx,y:cy,button:'left',clickCount:2});
@@ -85,7 +100,22 @@ test('browser: graybox camera, four solar phases, scene continuity, deep link, h
  await ev("delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))");
  await confirm("document.querySelector('.hero3d').dataset.state==='surface'");
  assert.equal(await ev("location.hash"),'#spectrum');
- await ev("document.querySelector('.hero3d__links a[href=\"#projects\"]').click()");
+ const ports=await ev(`[...document.querySelectorAll('.hero3d__links a')].map(a=>{
+  const b=a.getBoundingClientRect(),x=(b.left+b.right)/2,y=(b.top+b.bottom)/2;
+  return {x,y,top:b.top,bottom:b.bottom,hit:document.elementFromPoint(x,y)?.closest('a')===a,
+          nm:a.querySelector('small').textContent,hash:a.hash};
+ })`);
+ assert.deepEqual(ports.map(x=>x.nm),[650,610,575,535,500,460,420].map(n=>n+' nm'));
+ assert.deepEqual(ports.map(x=>x.hash),['#about','#projects','#lab','#science','#broadcast','#cv','#ask']);
+ for(let i=0;i<7;i++){assert.ok(ports[i].hit,'channel '+i+' available');if(i)assert.ok(ports[i].top>ports[i-1].bottom,'channels do not overlap');}
+ const {x,y}=ports[1];
+ if(wide){
+  await c('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',clickCount:1});
+  await c('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',clickCount:1});
+ }else{
+  await c('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
+  await c('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ }
  await confirm("document.querySelector('#projects').hasAttribute('data-open')");
  await ev("history.back()");await confirm("!document.querySelector('#projects').hasAttribute('data-open') && location.hash==='#spectrum'");
  await ev("history.back()");await confirm("!location.hash && Number(document.querySelector('.hero3d').dataset.p)<.02");

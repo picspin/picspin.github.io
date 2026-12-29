@@ -29,6 +29,14 @@ test('four canonical phases maintain 20° solar elevation and physical entry',()
   assert.ok(dot(dir,s.light)>.999999999);
   assert.ok(planes.some(face=>Math.abs(dot(face.slice(0,3),s.entryLocal)-face[3])<1e-8));
   assert.ok(s.center.every(Number.isFinite));
+  assert.deepEqual(s.rays.map(r=>r.nm),wavelengths);
+  for(const r of s.rays){
+   assert.deepEqual(r.entry,s.entryLocal);
+   assert.ok(dot(r.exit,r.direction)>0,'emergent rays travel away from lunar surface');
+   assert.ok(dot(r.exit,r.exit)>1,'exit is above terrain');
+  }
+  const localSlopes=s.rays.map(r=>dot(r.direction,s.matrix[1])/dot(r.direction,s.matrix[0]));
+  assert.ok(localSlopes.every((slope,i)=>i===0||slope<localSlopes[i-1]),'shorter wavelengths deviate farther');
  }
  assert.equal(heightAt(.5,4,.25),1);
 });
