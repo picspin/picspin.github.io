@@ -26,6 +26,6 @@ export function station(sun,view=[0,0,1],up=[0,1,0]){
  const ray=rays[3];
  const point=p=>add(center,mul(orient(p),prismScale));
  const entry=point(ray.entry),source=add(entry,mul(light,5.7));
- return {light,normal,center,matrix,entry,entryLocal:ray.entry,source,exit:point(ray.exit),rays:rays.map(r=>({...r,exit:point(r.exit),direction:orient(r.direction)}))};
+ return {light,normal,center,matrix,entry,entryLocal:ray.entry,source,exit:point(ray.exit),rays:rays.map(r=>({...r,exitLocal:r.exit,exit:point(r.exit),direction:orient(r.direction)}))};
 }
 export function heightAt(p,start,end){return start**(1-p)*end**p}

@@ -163,16 +163,16 @@ export function createSpectralSampler(canvas,{stage,wavelengths,quiet,mode,defer
  }
  function draw(){
   if(!data||!fg)return;
-  const {w,h,start,input,insideExit,results,targets,incoming=true}=data;
+  const {w,h,start,input,insideExit,results,targets,incoming=true,insideSamples=true}=data;
   fg.clearRect(0,0,w,h);if(quiet()||!enabled)return;
   if(mode()==='wave'){
-   if(incoming){mark(start,input,19,elapsed*82,'#deedff',.55);mark(input,insideExit,19/(results[3]?.index||1.64),elapsed*82/(results[3]?.index||1.64),'#f5f4ee',.49);}
+   if(incoming){mark(start,input,19,elapsed*82,'#deedff',.55);if(insideSamples)mark(input,insideExit,19/(results[3]?.index||1.64),elapsed*82/(results[3]?.index||1.64),'#f5f4ee',.49);}
    results.forEach(({exit,samples},i)=>samples?curveMarks(samples,19*wavelengths[i]/535,elapsed*82,spectrumPalette[i]):mark(exit,targets[i],19*wavelengths[i]/535,elapsed*82,spectrumPalette[i],.30));
   }else results.forEach(({exit,index,samples},i)=>{
    const end=targets[i],offset=i*.173+(i%3)*.214;
    const u=(elapsed*(.41+(i%3)*.017)+offset)%1;
    if(incoming&&u<.46){glow(...along([start,input],u/.46),1.45,'#fff8e9',.81);}
-   else if(incoming&&u<.53){glow(...along([input,insideExit],Math.pow((u-.46)/.07,1+(index-1)*.36)),1.35,'#fff5df',.85);}
+   else if(incoming&&u<.53){if(insideSamples)glow(...along([input,insideExit],Math.pow((u-.46)/.07,1+(index-1)*.36)),1.35,'#fff5df',.85);}
    else if(u<.94){glow(...along(samples??[exit,end],incoming?(u-.53)/.41:u/.94),1.65,spectrumPalette[i],.92);}
    else{const a=Math.max(0,(1-u)/.06);glow(end[0],end[1],1+2*a,spectrumPalette[i],a);}
   });
