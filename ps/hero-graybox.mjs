@@ -117,7 +117,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   <p class="hero3d__hint" id="hero3d-hint"></p>
  </div>`;
  const viewport=q('.hero3d__viewport'), slider=q('#hero-p'), phase=q('#hero-light'), links=q('.hero3d__links');
- const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./hero-graybox.css?v=calendar1',import.meta.url);
+ const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./hero-graybox.css?v=calendar1b',import.meta.url);
  const styled=await new Promise(resolve=>{
   const timer=setTimeout(()=>resolve(false),4000);
   style.onload=()=>{clearTimeout(timer);resolve(true)};
