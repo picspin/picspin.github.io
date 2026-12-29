@@ -52,7 +52,47 @@ test('browser: graybox camera, four solar phases, scene continuity, deep link, h
  const wide=process.env.QA_DESKTOP==='1';
  await c('Emulation.setDeviceMetricsOverride',{width:wide?(process.env.QA_COMPACT?920:1360):390,height:process.env.QA_COMPACT?690:844,deviceScaleFactor:1,mobile:!wide});
  await c('Emulation.setTouchEmulationEnabled',{enabled:!wide});
- const url='http://127.0.0.1:'+app.address().port+'/?hero=3d';
+ if(process.env.QA_RELEASE){
+  const rootUrl='http://127.0.0.1:'+app.address().port+'/';
+  await c('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await c('Page.navigate',{url:rootUrl});
+  await confirm("document.querySelector('.hero3d')?.dataset.p==='0'");
+  assert.equal(await ev("document.querySelector('.hero3d').dataset.moonAlbedo"),'world');
+  assert.ok(await ev(`['.hero3d__title','#hero-p','#hero-light','#hero-stop'].every(sel=>!document.querySelector(sel).getClientRects().length)`));
+  assert.ok(await ev("document.querySelector('#hero-go').getBoundingClientRect().width>20"));
+  const shot=async label=>{if(process.env.QA_SCREENSHOT){const {data}=await c('Page.captureScreenshot',{format:'png'});await writeFile(process.env.QA_SCREENSHOT+'-'+label+'.png',Buffer.from(data,'base64'));}};
+  await shot('orbit');
+  const sun=await ev("document.querySelector('.hero3d').dataset.light");
+  await ev("document.querySelector('.hero3d__viewport').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft'}))");
+  assert.notEqual(await ev("document.querySelector('.hero3d').dataset.light"),sun);
+  await ev("document.querySelector('.hero3d__settings summary').click()");
+  assert.ok(await ev("document.querySelector('#hero-sound').getBoundingClientRect().width>20"));
+  await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");
+  assert.ok(await ev("!document.querySelector('.hero3d__settings').open"));
+  await ev("document.querySelector('#hero-go').click()");
+  await confirm("document.querySelector('.hero3d').dataset.p==='1'");
+  assert.ok(await ev("Number(document.querySelector('.hero3d').dataset.entryError)<.001"));
+  assert.deepEqual(await ev(`[...document.querySelectorAll('.hero3d__links a')].map(a=>a.hash)`),['#about','#projects','#lab','#science','#broadcast','#cv','#ask']);
+  assert.ok(await ev(`Array.from(document.querySelectorAll('.hero3d__links a')).every(a=>{
+   const r=a.getBoundingClientRect();return document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2)?.closest('a')===a;
+  })`),'all seven cards accept clicks');
+  await shot('surface');
+  await ev("document.querySelector('.hero3d__links a[href=\"#projects\"]').click()");
+  await confirm("location.hash==='#projects' && document.querySelector('#projects').hasAttribute('data-open')");
+  await ev("history.back()");await confirm("location.hash==='#spectrum' && !document.querySelector('#projects').hasAttribute('data-open')");
+  await ev("history.back()");await confirm("!location.hash && document.querySelector('.hero3d').dataset.p==='0'");
+  await c('Page.navigate',{url:rootUrl+'?direct=1#writing'});
+  await confirm("document.querySelector('#broadcast')?.hasAttribute('data-open')");
+  await c('Page.navigate',{url:rootUrl+'?hero=classic'});
+  await confirm("document.querySelector('#spectrum')?.dataset.act==='moon' && !document.querySelector('.hero3d')");
+  await c('Page.addScriptToEvaluateOnNewDocument',{source:`const original=HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext=function(type,...args){if(type==='webgl2')return null;return original.call(this,type,...args);};`});
+  await c('Page.navigate',{url:rootUrl+'?fallback=1'});
+  await confirm("document.querySelector('#spectrum')?.dataset.act==='moon' && !document.querySelector('.hero3d')");
+  assert.deepEqual(errors,[]);assert.deepEqual(shaderErrors,[]);
+  return;
+ }
+ const url='http://127.0.0.1:'+app.address().port+'/?hero=3d&debug=1';
  await c('Page.navigate',{url});
  const attr=k=>ev("document.querySelector('.hero3d')?.dataset."+k);
  await confirm("document.querySelector('.hero3d')?.dataset.p==='0'");
