@@ -81,7 +81,7 @@ const mix=(a,b,t)=>a+(b-a)*t;
 const curve=(a,b,c,d,t)=>{const u=1-t;return [0,1].map(i=>u*u*u*a[i]+3*u*u*t*b[i]+3*u*t*t*c[i]+t*t*t*d[i]);};
 export function projectedFan({width,height,exits,portWidth,progress}){
  const grow=smooth(.805,1,progress);
- const compact=height<580,top=compact?118:Math.max(118,height*.21);
+ const compact=height<580,top=compact?118:Math.max(168,height*.21);
  const bottom=compact?height-25:Math.min(height-116,height*.80),gap=Math.max(1,(bottom-top)/(exits.length-1));
  const right=width-portWidth-(width<680?15:Math.min(56,width*.045));
  return exits.map((exit,i)=>{
