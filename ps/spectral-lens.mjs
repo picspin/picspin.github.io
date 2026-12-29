@@ -1,6 +1,6 @@
 import {trace,wavelengths,projection} from './lens-physics.mjs';
-import {startRenderer} from './lens-render.mjs';
-import {installLightLab} from './light-lab.mjs';
+import {startRenderer} from './lens-render.mjs?v=farside-1229';
+import {installLightLab} from './light-lab.mjs?v=farside-1229';
 const $=(s,root=document)=>root.querySelector(s), $$=(s,root=document)=>[...root.querySelectorAll(s)];
 const html=document.documentElement,stage=$('#spectrum'), field=$('#ray-field'), rays=$('#dispersion');
 const canvas=$('#lens-gl'),housing=$('.glass-housing'), grab=$('.lens-grab');
@@ -39,6 +39,7 @@ localize();
 const SVG='http://www.w3.org/2000/svg';
 const groups=ports.map((port,i)=>{
  const g=document.createElementNS(SVG,'g');g.classList.add('spectral-channel');g.dataset.ray=i;g.style.setProperty('--beam','var(--wave-'+i+')');g.style.setProperty('--delay',(-i*.17)+'s');
+ const band=document.createElementNS(SVG,'path');band.classList.add('channel-band');g.append(band);
  const paths=['glow','ray','pulse','hit'].map(tag=>{
   const p=document.createElementNS(SVG,'path');p.setAttribute('pathLength','1');p.classList.add('channel-'+tag);g.append(p);return p;
  });
@@ -46,19 +47,22 @@ const groups=ports.map((port,i)=>{
  paths[3].addEventListener('pointerleave',()=>highlight(-1));
  paths[3].addEventListener('click',()=>select(i));
  rays.append(g);
- return {g,paths};
+ return {g,paths,band};
 });
 flight.setAttribute('pathLength','1');
-let yaw=.32,roll=-.045,targetYaw=yaw,targetRoll=roll;
-const pxy=(p,k)=>[width*.5+p[0]*k,height*.5-p[1]*k];
+let yaw=.42,roll=-.062,targetYaw=yaw,targetRoll=roll;
+let centerX,centerY;
+const pxy=(p,k)=>[centerX+p[0]*k,centerY-p[1]*k];
 const pt=p=>p.map(x=>x.toFixed(2)).join(' ');
 
 function paint(){
  if(width<1||height<1)return;
  renderer?.(yaw,roll);
  if(!renderer) $('.glass-fallback',housing).style.transform='rotate('+roll+'rad) scaleX('+(.78+yaw*.6)+')';
- const k=housing.getBoundingClientRect().width/(2*projection);
- const mobile=width<680, xend=width*(mobile?.704:.804);
+ const box=housing.getBoundingClientRect(), stageBox=stage.getBoundingClientRect();
+ const k=box.width/(2*projection);
+ centerX=box.left-stageBox.left+box.width/2;centerY=box.top-stageBox.top+box.height/2;
+ const mobile=width<680, xend=width*(mobile?.671:.782);
  const paths=wavelengths.map(nm=>trace(nm,{yawAngle:yaw,rollAngle:roll,impact:.27}));
  const entries=paths.map(r=>r?pxy(r.entry,k):[width*.47,height*.46]);
  const input=entries[3], start=[0,input[1]];
@@ -70,20 +74,28 @@ function paint(){
    const exit=r?pxy(r.exit,k):insideExit;
    return {entry:entries[i],exit,slope,physicalY:exit[1]+slope*(xend-exit[0]),index:r?.index??1.64};
  });
- const span=clamp(height*.31,181,mobile?232:278);
- const measuredMiddle=result[3].exit[1]+(xend-result[3].exit[0])*result[3].slope*.58;
- const middle=clamp(Math.max(measuredMiddle,input[1]+span/2+3),span/2+82,height-span/2-82);
+ const span=Math.min(height-118,clamp(height*.57,218,mobile?352:455));
+ const measuredMiddle=result[3].exit[1]+(xend-result[3].exit[0])*result[3].slope*.71;
+ const middle=clamp(measuredMiddle+height*.086,span/2+64,height-span/2-54);
  const low=result.at(-1).physicalY, high=result[0].physicalY;
  available=result.map(({exit,physicalY},i)=>{
-  // The detector is an angular magnifier and UI ruler, not a scale drawing.
-  // Keep the wavelength order and give each resolved band a usable touch target.
+  // The glass uses Snell refraction; the fan is angularly magnified in the UI.
   const linear=i/(ports.length-1), measured=(physicalY-high)/Math.max(.001,low-high);
-  const point=[xend,middle+span*(.45*measured+.55*linear-.5)];
+  const point=[xend,middle+span*(.33*measured+.67*linear-.5)];
   const d='M'+pt(exit)+' L'+pt(point);
   groups[i].paths.forEach(path=>path.setAttribute('d',d));
   ports[i].style.setProperty('--port-x',xend+'px');ports[i].style.setProperty('--port-y',point[1]+'px');
   return point;
  });
+ const halfGap=span/12;
+ for(let i=0;i<groups.length;i++){
+  const exit=result[i].exit, [x,y]=available[i];
+  const top=i?(y+available[i-1][1])/2+.48:y-halfGap*.54;
+  const bottom=i<6?(y+available[i+1][1])/2-.48:y+halfGap*.54;
+  groups[i].band.setAttribute('d','M'+pt(exit)+' L'+pt([x,top])+' L'+pt([x,bottom])+' Z');
+ }
+ $('#fan-mask-left').setAttribute('offset',Math.max(0,(centerX+22)/width));
+ $('#fan-mask-mid').setAttribute('offset',Math.min(.99,(centerX*.45+xend*.55)/width));
  lab?.update({w:width,h:height,start,input,insideExit,results:result,targets:available});
 
  split=xend;
@@ -105,7 +117,7 @@ grab.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,yaw:target
 grab.addEventListener('pointermove',e=>{if(drag)tilt(drag.yaw+(e.clientX-drag.x)*.004,drag.roll+(e.clientY-drag.y)*.003)});
 for(const name of ['pointerup','pointercancel','lostpointercapture'])grab.addEventListener(name,()=>{drag=null});
 grab.addEventListener('keydown',e=>{
- const dir={ArrowLeft:[-.06,0],ArrowRight:[.06,0],ArrowUp:[0,-.047],ArrowDown:[0,.047],Home:[.32-targetYaw,-.045-targetRoll]}[e.key];
+ const dir={ArrowLeft:[-.06,0],ArrowRight:[.06,0],ArrowUp:[0,-.047],ArrowDown:[0,.047],Home:[.42-targetYaw,-.062-targetRoll]}[e.key];
  if(dir){e.preventDefault();tilt(targetYaw+dir[0],targetRoll+dir[1])}
 });
 if('ResizeObserver' in window)new ResizeObserver(resize).observe(stage);else window.addEventListener('resize',resize,{passive:true});
@@ -154,7 +166,7 @@ function select(i){
  highlight(i);
  stage.style.setProperty('--chosen','var(--wave-'+i+')');
  const origin=available[i];
- flight.setAttribute('d','M'+pt(origin)+' L'+pt([split,height+12]));
+ flight.setAttribute('d','M'+pt(origin)+' C'+pt([split+width*.064,origin[1]+10])+' '+pt([split+width*.032,height-80])+' '+pt([split,height+12]));
  void field.getBoundingClientRect();
  stage.setAttribute('data-flight','');
  const selected={finish(animated=true){
