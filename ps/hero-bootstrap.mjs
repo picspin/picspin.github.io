@@ -1,4 +1,6 @@
 const qs=new URLSearchParams(location.search);
+// The rejected shore study is opt-in; the accepted ocean scene stays public.
+if(qs.get('shore')!=='1')qs.set('shore','0');
 const legacy=()=>import('./spectral-lens.mjs?v=fan1');
 if(qs.get('hero')!=='classic'){
  const stage=document.getElementById('spectrum');
