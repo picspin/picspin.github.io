@@ -15,7 +15,7 @@ export function createSpectrumFan(root,count,{select,highlight}){
   });
   paths[3].addEventListener('pointerenter',()=>highlight(i));
   paths[3].addEventListener('pointerleave',()=>highlight(-1));
-  paths[3].addEventListener('click',()=>select(i));
+  paths[3].addEventListener('click',e=>select(i,e));
   root.append(g);return {g,band,paths};
  });
  return {
@@ -36,7 +36,7 @@ export function createSpectrumFlight(stage,path,field){
   void field.getBoundingClientRect();stage.setAttribute('data-flight','');
   const flight={finish(animated=true){if(pending!==flight)return;cancel();arrive(animated);}};
   pending=flight;
-  const anim=path.getAnimations?.().find(a=>a.animationName==='exit-light');
+  const anim=path.getAnimations?.().find(a=>['exit-light','hero-band-grow'].includes(a.animationName));
   const ms=anim?.effect?.getComputedTiming().endTime;
   flight.timer=setTimeout(()=>flight.finish(),Number.isFinite(ms)?Math.min(ms+130,1400):850);
   anim?.finished.then(()=>flight.finish(),()=>{});
@@ -49,7 +49,7 @@ export function createSpectrumPanels(panels,ports){
   for(const panel of panels){
    clearTimeout(timers.get(panel));
    if(panel.hasAttribute('data-open'))document.dispatchEvent(new CustomEvent('lens:closed',{detail:panel.id}));
-   panel.removeAttribute('data-open');panel.removeAttribute('data-animate');panel.setAttribute('aria-hidden','true');
+   panel.removeAttribute('data-open');panel.removeAttribute('data-animate');panel.removeAttribute('data-spectrum-arrival');panel.setAttribute('aria-hidden','true');
   }
   ports.forEach(p=>p.setAttribute('aria-expanded','false'));
  }
@@ -73,7 +73,7 @@ export function bindSpectrumPorts(ports,{select,highlight}){
   port.addEventListener('blur',()=>highlight(-1));
   port.addEventListener('click',e=>{
    if(e.button||e.metaKey||e.altKey||e.ctrlKey||e.shiftKey)return;
-   e.preventDefault();select(i);
+   e.preventDefault();select(i,e);
   });
  });
 }
@@ -105,6 +105,28 @@ export function projectedFan({width,height,exits,headings,portWidth,progress}){
 export function flightToPanel({path,origin,width,height}){
  return (path??'M'+pt(origin))+' C'+pt([origin[0]+width*.064,origin[1]+10])+
   ' '+pt([origin[0]+width*.032,height-80])+' '+pt([origin[0],height+12]);
+}
+export function clickOrigin(field,event){
+ if(!event||event.detail<=0||!Number.isFinite(event.clientX)||!Number.isFinite(event.clientY))return null;
+ const matrix=field.getScreenCTM?.();
+ if(!matrix)return null;
+ try{const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());return [p.x,p.y];}catch{return null;}
+}
+export function flightFromSelection({origin,samples,target,width,height,fromCard=false}){
+ const start=origin??target;
+ let route='M'+pt(start);
+ if(!fromCard&&samples?.length>1&&origin){
+  let best={d:Infinity,next:1,proj:samples[0]};
+  for(let j=1;j<samples.length;j++){
+   const a=samples[j-1],b=samples[j],dx=b[0]-a[0],dy=b[1]-a[1];
+   const t=clamp(((start[0]-a[0])*dx+(start[1]-a[1])*dy)/(dx*dx+dy*dy||1));
+   const proj=[a[0]+dx*t,a[1]+dy*t],d=(start[0]-proj[0])**2+(start[1]-proj[1])**2;
+   if(d<best.d)best={d,next:j,proj};
+  }
+  route+=' L'+pt(best.proj)+samples.slice(best.next).map(p=>' L'+pt(p)).join('');
+ }
+ const bend=fromCard?start:target;
+ return {d:flightToPanel({path:route,origin:bend,width,height}),emerge:bend[0]/width*100};
 }
 export function makeObservationSwitch(parent,onChange){
  let mode='wave';

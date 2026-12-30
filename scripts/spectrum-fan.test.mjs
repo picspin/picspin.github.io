@@ -26,3 +26,13 @@ test('the ribbon is tangent to the physical exit projection even as targets are 
  assert.ok(x>exits[0][0]&&y<exits[0][1]);
  assert.ok(Math.abs((y-exits[0][1])/(x-exits[0][0])+.75)<.004);
 });
+
+test('new selected ray grows from click projection through the selected card',async()=>{
+ const {flightFromSelection}=await import('../public/ps/spectrum-fan.mjs');
+ const args={origin:[29,14],samples:[[0,10],[20,11],[40,13],[60,14]],target:[60,14],width:100,height:200};
+ const result=flightFromSelection(args);
+ assert.match(result.d,/^M29\.00 14\.00 L/);
+ assert.match(result.d,/ L60\.00 14\.00 C/);
+ assert.equal(result.emerge,60);
+ assert.ok(Math.abs(flightFromSelection({...args,fromCard:true}).emerge-29)<1e-9);
+});

@@ -71,6 +71,12 @@ test('browser: tidal bay, prism target and underwater blog', {timeout:210000,ski
  await ev("document.querySelector('[data-moon-phase=q1]').click()");
  await confirm("document.querySelector('.hero3d__phase-note').dataset.mark==='0.25'");
  assert.ok(+await attr('tideRange')<.40);
+ const neap=+await attr('tideAmplitude');
+ await ev("document.querySelector('[data-moon-phase=full]').click()");
+ assert.ok(+await attr('tideAmplitude')>neap*1.6);
+ await ev("document.querySelector('[data-moon-phase=q1]').click()");
+ assert.equal(await attr('tideProgress'),'1.000');
+
  assert.ok(await ev("document.querySelector('.hero3d__phase-note small').textContent.length>0"));
  const key=dir=>ev(`document.querySelector('.hero3d__viewport').dispatchEvent(new KeyboardEvent('keydown',{key:'Arrow${dir}'}))`);
  await key('Right');await key('Right');
@@ -118,6 +124,9 @@ test('browser: tidal bay, prism target and underwater blog', {timeout:210000,ski
  await ev("history.back()");await confirm("!location.hash && document.querySelector('.hero3d').dataset.p==='0'");
  await c('Page.navigate',{url:url+'?debug=1'});
  await confirm("document.querySelector('.hero3d')?.dataset.entryScreen");
+ const reef=(await attr('reefScreen')).split(',').map(Number);
+ assert.ok(reef[0]>.04&&reef[0]<.5&&reef[1]>.62&&reef[1]<.95,'reef visible in the bay');
+
  const setPhase=p=>ev("(e=>{e.value='"+p+"';e.dispatchEvent(new Event('change'))})(document.querySelector('#hero-light'))");
  for(const phase of ['full','new']){await setPhase(phase);assert.equal(+await attr('tideRange'),1);}
  await setPhase('q1');
@@ -137,6 +146,25 @@ test('browser: tidal bay, prism target and underwater blog', {timeout:210000,ski
  await confirm("document.querySelector('.hero3d')?.dataset.p==='1'");
  assert.ok(Number(await attr('entryError'))<.001);
  assert.equal(await ev("document.querySelectorAll('.hero3d__links a:not([hidden])').length"),7);
+ if(wide){
+  await c('Emulation.setEmulatedMedia',{features:[]});
+  const [x,y]=await ev(`(()=>{const ray=document.querySelector('.hero3d [data-ray="1"] .channel-hit');
+   const p=ray.getPointAtLength(ray.getTotalLength()*.61),b=ray.ownerSVGElement.getBoundingClientRect();
+   return [p.x+b.left,p.y+b.top];})()`);
+  const rect=await ev("(()=>{const b=document.querySelector('.hero3d__fan').getBoundingClientRect();return [b.left,b.top]})()");
+  await c('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',buttons:1,clickCount:1});
+  await c('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',clickCount:1});
+  await confirm("document.querySelector('.hero3d')?.hasAttribute('data-flight')");
+  assert.equal(await ev("document.querySelector('#projects').hasAttribute('data-open')"),false);
+  const start=await ev("document.querySelector('.hero3d__flight').getAttribute('d').slice(1).split(' ').slice(0,2).map(Number)");
+  assert.ok(Math.hypot(start[0]+rect[0]-x,start[1]+rect[1]-y)<2);
+  assert.equal(await ev("getComputedStyle(document.querySelector('.hero3d__flight')).animationName"),'hero-band-grow');
+  if(process.env.QA_SCREENSHOT){
+   await ev("(()=>{const a=document.querySelector('.hero3d__flight').getAnimations()[0];a.pause();a.currentTime=480})()");
+   await shot('flight');await ev("document.querySelector('.hero3d__flight').getAnimations()[0]?.play()");
+  }
+  await confirm("document.querySelector('#projects')?.hasAttribute('data-open')");
+ }
  await c('Page.navigate',{url:url+'?zero=1'});
  await confirm("document.querySelector('.hero3d__today-posts b')?.textContent==='0'");
  assert.equal(await ev("document.querySelector('.hero3d__today-posts a').hidden"),true);
