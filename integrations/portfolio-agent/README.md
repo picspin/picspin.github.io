@@ -8,3 +8,20 @@ The live GitHub Pages build runs a local public-project search. It does not send
 4. Public-only curated sources live in `public/ps/portfolio-kb.mjs`. The bridge retrieves only matched entries, never reads private repositories or the personal CV, and does not grant tools or site/admin operations to the model.
 
 The bridge intentionally accepts only one user question per request. Configure no prompt logging at the proxy, and use a dedicated upstream credential and budget.
+
+## Build-time configuration
+
+After verifying the bridge's public HTTPS route, set only
+`PICSPIN_CHAT_GATEWAY=https://<owned-subdomain>.hilbert-space.store/portfolio-chat`
+in the Astro **build** environment. The build accepts only a clean HTTPS route on
+the owner's domain, with the fixed path `/portfolio-chat`; no credential,
+query string, raw model endpoint, or password is accepted. If missing or invalid,
+the static site continues to search public notes locally.
+
+GitHub Actions can supply that public value from a repository variable using
+`PICSPIN_CHAT_GATEWAY: ${{ vars.PICSPIN_CHAT_GATEWAY }}` on the build step.
+Keep `PORTFOLIO_QWEN_API_KEY` as a **runtime** secret at the host running Node.
+If CI deploys that host in the future, use a protected environment secret only
+in the deployment step, never in the Astro build or generated files. The upstream
+model ID also must match the deployed model. The actual gateway has not been
+configured until a request from the public site has been verified.

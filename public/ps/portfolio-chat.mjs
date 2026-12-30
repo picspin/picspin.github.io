@@ -7,6 +7,15 @@ export function mountPortfolioChat(root){
  // A separate operator-owned, fixed-route gateway can be configured later.
  // Never send a key or the upstream model route to the browser.
  const endpoint=root.dataset.agentEndpoint || '';
+ if(endpoint){
+   const note=$('#ask-service-note');
+   if(note){
+    note.dataset.en='Your typed question is sent to the Pic Spin Qwen gateway. Do not include private information.';
+    note.dataset.zh='你输入的问题会发往 Pic Spin 的 Qwen 服务，请勿填写私密信息。';
+    const localize=()=>{note.textContent=zh()?note.dataset.zh:note.dataset.en;};localize();
+    new MutationObserver(localize).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+   }
+ }
  let busy=false;
  function bubble(text,side, sources=[]){
    const box=document.createElement('article');box.dataset.side=side;

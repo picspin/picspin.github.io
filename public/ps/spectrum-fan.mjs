@@ -49,7 +49,7 @@ export function createSpectrumPanels(panels,ports){
   for(const panel of panels){
    clearTimeout(timers.get(panel));
    if(panel.hasAttribute('data-open'))document.dispatchEvent(new CustomEvent('lens:closed',{detail:panel.id}));
-   panel.removeAttribute('data-open');panel.removeAttribute('data-animate');panel.removeAttribute('data-spectrum-arrival');panel.removeAttribute('data-review-arrival');panel.setAttribute('aria-hidden','true');
+   panel.removeAttribute('data-open');panel.removeAttribute('data-animate');panel.removeAttribute('data-spectrum-arrival');panel.removeAttribute('data-review-arrival');panel.removeAttribute('data-flow-bridged');panel.removeAttribute('data-flow-landed');panel.setAttribute('aria-hidden','true');
   }
   ports.forEach(p=>p.setAttribute('aria-expanded','false'));
  }

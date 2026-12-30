@@ -7,7 +7,7 @@ const quiet=()=>html.hasAttribute('data-prism-quiet')||matchMedia('(prefers-redu
 const map=$('#life-map'), stamp=$('#atlas-stamp'), scrub=$('#atlas-time'), play=$('#atlas-play');
 const stops=$$('[data-place]',map), arcs=$$('.atlas-arcs path',map), order=[0,1,2,3,4,6,5];
 let pos=0, timer=0;
-const initial=()=>say('Tap a light to explore','点亮地图，探索旅居片段');
+const initial=()=>say('Places I’ve lived','旅居地图');
 function labelNow(){
  const active=stops.find(el=>+el.dataset.place===order[pos-1]);
  stamp.textContent=active?(chinese()?active.dataset.placeZh:active.dataset.placeEn):initial();
@@ -51,4 +51,4 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAtlas()
 document.addEventListener('lens:closed',e=>{if(e.detail==='about')stopAtlas()});
 show(0);
 const ask=$('.ask-panel');
-if(ask)import('./portfolio-chat.mjs').then(m=>m.mountPortfolioChat(ask)).catch(()=>{});
+if(ask)import('./portfolio-chat.mjs?v=contact1').then(m=>m.mountPortfolioChat(ask)).catch(()=>{});

@@ -1,4 +1,6 @@
-import {reviewCamera,makeLunarHaze,makeReviewWater} from './hero-visual-review.mjs?v=review2';
+import {seaAmbience} from './hero-sea-audio.mjs?v=review3';
+import {makeDownstreamFlow} from './hero-downstream.mjs?v=review3';
+import {reviewCamera,makeLunarHaze,makeReviewWater} from './hero-visual-review.mjs?v=review3';
 import {createReviewRelay,routeToCard} from './hero-review-relay.mjs?v=review2';
 import {approximateTideLocation,sampleTidalDay,tideHeightAt,tideEnvelope,TIDAL_DAY_MS} from './hero-tide.mjs?v=shore1';
 import {mountShore} from './hero-shore.mjs?v=shore1';
@@ -7,11 +9,11 @@ import {tidalWaterVertex,tidalWaterFragment,tidalRange,tidalWaveScale} from './h
 import {blogEntries} from './hero-sea-blog.mjs?v=calendar1';
 import {mountSolarBeam} from './hero-solar-beam.mjs?v=daylight5';
 import {mountCrystal} from './hero-crystal-material.mjs?v=crystal3';
-import {createSpectrumFan,createSpectrumPanels,createSpectrumFlight,bindSpectrumPorts,flightToPanel,flightFromSelection,clickOrigin,spectrumPalette,makeObservationSwitch,createSpectralSampler,projectedFan} from './spectrum-fan.mjs?v=review2';
+import {createSpectrumFan,createSpectrumPanels,createSpectrumFlight,bindSpectrumPorts,flightToPanel,flightFromSelection,clickOrigin,spectrumPalette,makeObservationSwitch,createSpectralSampler,projectedFan} from './spectrum-fan.mjs?v=review3';
 import * as T from './vendor/three-r180/three.module.min.js';
 import {initialHero,transition} from './hero-state.mjs?v=a1';
 import {station,heightAt,triangle,prismScale,nominalExit} from './hero-geometry.mjs?v=incidence4';
-import {currentMoon,tone} from './lunar-dive.mjs?v=hero3d-a1';
+import {currentMoon} from './lunar-dive.mjs?v=hero3d-a1';
 import {moonBasis,prepareMoonTexture,prepareReliefTexture,moonVertex,moonFrag,waterFrag} from './hero-moon-material.mjs?v=moon2';
 const presets={new:[0,0,-1],q1:[1,0,0],full:[0,0,1],q3:[-1,0,0],next:[0,0,-1]}, phases=Object.keys(presets);
 const v=a=>new T.Vector3(...a),up=new T.Vector3(0,1,0);
@@ -37,7 +39,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  };
  const grayMoon=new T.Mesh(new T.SphereGeometry(1,144,96),new T.ShaderMaterial({uniforms:lunar,vertexShader:moonVertex,fragmentShader:moonFrag,toneMapped:false}));
  grayMoon.name='Moon';scene.add(grayMoon);
- const seaLevel0=-1.53;
+ const seaLevel0=review?-1.245:-1.53;
  const sea={...lunar,waveTime:{value:0},waveScale:{value:1},seaLevel:{value:seaLevel0},tideVelocity:{value:0}};
  const water=new T.Mesh(ocean?new T.PlaneGeometry(36,48,104,114):new T.PlaneGeometry(100,100),
   new T.ShaderMaterial({uniforms:ocean?sea:lunar,vertexShader:ocean?tidalWaterVertex:moonVertex,
@@ -59,7 +61,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   const geometry=new T.BufferGeometry(), count=124;
   const hash=i=>{const t=Math.sin(i*127.1+77.7)*43758.54;return t-Math.floor(t);};
   geometry.setAttribute('position',new T.Float32BufferAttribute(Array.from({length:count},(_,i)=>
-   [(hash(i)-.5)*5,-1.56-hash(i+124)*.92,-hash(i+248)*4.4-.07]).flat(),3));
+   [(hash(i)-.5)*5,seaLevel0-.03-hash(i+124)*.92,-hash(i+248)*4.4-.07]).flat(),3));
   motes=new T.Points(geometry,new T.ShaderMaterial({
    uniforms:{time:sea.waveTime,wet:{value:0}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,
    vertexShader:`uniform float time,wet;varying float fade;
@@ -128,7 +130,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   <p class="hero3d__hint" id="hero3d-hint"></p>
  </div>`;
  const viewport=q('.hero3d__viewport'), slider=q('#hero-p'), phase=q('#hero-light'), links=q('.hero3d__links');
- const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./hero-graybox.css?v=review2',import.meta.url);
+ const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./hero-graybox.css?v=review3',import.meta.url);
  const styled=await new Promise(resolve=>{
   const timer=setTimeout(()=>resolve(false),4000);
   style.onload=()=>{clearTimeout(timer);resolve(true)};
@@ -154,6 +156,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  try{quietChoice=localStorage.getItem('pic-spin-optics-off')==='1';}catch{}
  const quiet=()=>pref.matches||quietChoice;
  const fanFX=createSpectrumFan(q('.hero3d__ribbons'),ports.length,{select,highlight});
+ const flow=review?makeDownstreamFlow():null;
  const relayField=q('.hero3d__review-connection');
  const flying=review?createReviewRelay(relayField,container):createSpectrumFlight(container,q('.hero3d__flight'),fan);
  const panelFX=createSpectrumPanels(panels,ports);panelFX.hide();
@@ -173,19 +176,34 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   ports.forEach((port,j)=>port.toggleAttribute('data-preview',j===active));
  }
  function haltFlight(){
-  flying.cancel();chosen=-1;highlight(-1);
+  flying.cancel();flow?.cancel();chosen=-1;highlight(-1);
   if(review&&optics){samples.setEnabled(true);syncBeam();}
  }
- function select(i,event){
+ function select(i,inputEvent){
   if(disposed||state.p<.95||!optics)return;
   const port=ports[i],panel=panelFor(port.hash.slice(1));if(!panel)return;
   haltFlight();
   const {ribbons,width,height}=optics,ray=ribbons[i];
   if(location.hash!==port.hash)history.pushState(null,'',port.hash);
-  const fromCard=event?.currentTarget===port,origin=clickOrigin(fan,event);
-  const relay=shoreOn?flightFromSelection({origin:clickOrigin(fan,event),samples:ray.samples,target:ray.target,width,height,fromCard:event?.currentTarget===port}):null;
+  const fromCard=inputEvent?.currentTarget===port,origin=clickOrigin(fan,inputEvent);
+  const relay=shoreOn?flightFromSelection({origin:clickOrigin(fan,inputEvent),samples:ray.samples,target:ray.target,width,height,fromCard:inputEvent?.currentTarget===port}):null;
   const arrive=(animated)=>{
    const origin=relay?.emerge??(ray.target[0]+(review?15:0))/width*100;
+   if(review&&animated){
+    flow.play({card:port,panel,color:spectrumPalette[i],
+     prepare(){
+      event({type:'PANEL',id:panel.id});panelFX.reveal(panel,null,{focus:false,animated:false,emerge:18});
+     },
+     land(motion){
+      if(motion){
+       panel.dataset.flowLanded='';panel.style.setProperty('--arrival-color',spectrumPalette[i]);
+       setTimeout(()=>panel.removeAttribute('data-flow-landed'),950);
+      }
+      panel.focus({preventScroll:true});chosen=-1;highlight(i);
+     }
+    });
+    return;
+   }
    chosen=-1;highlight(i);showPanel(panel,panel,true,animated,origin);
    if((relay||review)&&animated){
     panel.setAttribute('data-spectrum-arrival','');
@@ -203,7 +221,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   }else flying.play(relay?.d??flightToPanel({path:ray.path,origin:ray.target,width,height}),i,arrive);
  }
  bindSpectrumPorts(ports,{select,highlight});
- pref.addEventListener('change',()=>{if(disposed)return;if(quiet())flying.finish(false);if(review)q('.hero3d__tide-replay').hidden=quiet()||!tide;syncObservation();draw();});
+ pref.addEventListener('change',()=>{if(disposed)return;if(quiet()){flying.finish(false);flow?.finish();}if(review)q('.hero3d__tide-replay').hidden=quiet()||!tide;syncObservation();draw();});
  const look=new T.Object3D(),q1=new T.Quaternion(),q2=new T.Quaternion(),axis=new T.Quaternion(),identity=new T.Quaternion();
  const view0=new T.Vector3(),m=new T.Matrix4(),p=new T.Vector3(),beamScreen=new T.Vector3(),edgeScreen=new T.Vector3();
  function localize(){
@@ -241,7 +259,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   words('.hero3d__settings summary','Options','选项');
   links.setAttribute('aria-label',zh?'站点导航':'Portfolio');
   words('#hero-stop',paused?'Resume motion':'Pause motion',paused?'恢复动效':'暂停动效');
-  words('#hero-sound',playing?'Sound on':'Sound off',playing?'声音开':'声音关');
+  words('#hero-sound',playing?'Mute sea':'Play sea ambience',playing?'关闭海声':'播放海声');
   const orbit=state.phase==='orbit';
   words('.hero3d__hint',orbit?'Drag the Moon or use arrow keys to aim sunlight. Pinch or double-click to dive.':'Optical rays are illustrative; dispersion is widened toward the cards.',orbit?'拖动月面调光，也可用方向键。双指缩放或双击下潜。':'光路为示意；靠近卡片处的色散被放大。');
   viewport.setAttribute('aria-describedby','hero3d-hint');
@@ -651,11 +669,18 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   event({type:'SCRUB',p:value});
  });
  q('#hero-go').addEventListener('click',goOrBack);
- q('#hero-stop').addEventListener('click',()=>{paused=!paused;if(paused)flying.finish(false);localize();syncBeam();if(!paused&&(state.p!==state.target||state.v))kick()});
+ q('#hero-stop').addEventListener('click',()=>{paused=!paused;if(paused){flying.finish(false);flow?.finish();}localize();syncBeam();if(!paused&&(state.p!==state.target||state.v))kick()});
  phase.value=pPhase;phase.addEventListener('change',()=>choosePhase(phase.value));
  q('#hero-sound').addEventListener('click',async()=>{
-  try{sound??=tone();if(!sound)return;if(playing){sound.stop();playing=false}else{sound.tint((current.light[2]+1)*.5);await sound.start();playing=true}}catch{playing=false}
-  q('#hero-sound').setAttribute('aria-pressed',String(playing));localize();
+  const button=q('#hero-sound');if(button.dataset.pending)return;
+  button.dataset.pending='1';button.removeAttribute('title');
+  try{
+   sound??=seaAmbience();if(!sound)throw Error('No Web Audio support');
+   if(playing){sound.stop();playing=false;}
+   else{const started=sound.start();sound.tint((current.light[2]+1)*.5);await started;playing=true;}
+  }catch{playing=false;button.title=document.documentElement.lang.startsWith('zh')?'声音未能启动，请再点一次。':'Audio could not start. Try again.';}
+  finally{delete button.dataset.pending;button.setAttribute('aria-pressed',String(playing));localize();}
+
  });
  viewport.addEventListener('dblclick',doubleAim);
  viewport.addEventListener('wheel',e=>{
@@ -718,7 +743,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   if(disposed||e.key!=='Escape'||document.querySelector('dialog[open]'))return;
   const menu=ocean&&q('.hero3d__calendar').open?q('.hero3d__calendar'):q('.hero3d__settings');
   if(!debug&&menu.open){menu.open=false;menu.querySelector('summary').focus();return;}
-  if(flying.active||state.panel){
+  if(flying.active||flow?.active||state.panel){
    const previous=ports.find(p=>p.hash===location.hash);
    haltFlight();showPanel(null);history.replaceState(null,'','#spectrum');scrollStage();previous?.focus({preventScroll:true});
   }

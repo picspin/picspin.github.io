@@ -133,7 +133,7 @@ test('browser: review composition, tide and spectrum relay', {timeout:210000,ski
  assert.equal(await attr('reefVisible'),'false');
  const topMargin=+await attr('moonTop'),size=+await attr('moonSize');
  assert.ok(topMargin>.18&&topMargin<.24,'top spacing: '+topMargin);
- assert.ok(size>.33&&size<.38,'diameter: '+size);
+ assert.ok(size>.40&&size<.46,'diameter: '+size);
  await setPhase('q1');await shot('review-quarter');
  await setPhase('full');await shot('review-full');
 
@@ -174,6 +174,9 @@ test('browser: review composition, tide and spectrum relay', {timeout:210000,ski
   assert.ok(Math.hypot(start[0]-x,start[1]-y)<3);
   await confirm("document.querySelector('.hero3d__links a[data-relay-hit]')?.hash==='#projects'");
   await confirm("document.querySelector('#projects')?.hasAttribute('data-open')");
+  await confirm("(()=>{const b=document.querySelector('#projects').getBoundingClientRect();return b.top>=-10&&b.top<innerHeight*.24})()",16000);
+  assert.ok(await ev("window.scrollY>innerHeight*.93"));
+
   await delay(800);
   if(process.env.QA_VIDEO){await c('Page.stopScreencast');await writeFile(process.env.QA_VIDEO+'-manifest.json',JSON.stringify(video));}
  }
