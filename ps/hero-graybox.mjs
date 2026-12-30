@@ -1,9 +1,11 @@
+import {approximateTideLocation,sampleTidalDay,tideHeightAt,tideEnvelope,TIDAL_DAY_MS} from './hero-tide.mjs?v=shore1';
+import {mountShore} from './hero-shore.mjs?v=shore1';
 import {siteDay,unwrapLunarPhase,phaseMarker,quarterDate,phaseDays,phaseCopy,postsToday} from './hero-moon-calendar.mjs?v=calendar1';
 import {tidalWaterVertex,tidalWaterFragment,tidalRange,tidalWaveScale} from './hero-tidal-water.mjs?v=ocean1';
 import {blogEntries} from './hero-sea-blog.mjs?v=calendar1';
 import {mountSolarBeam} from './hero-solar-beam.mjs?v=daylight5';
 import {mountCrystal} from './hero-crystal-material.mjs?v=crystal3';
-import {createSpectrumFan,createSpectrumPanels,createSpectrumFlight,bindSpectrumPorts,flightToPanel,makeObservationSwitch,createSpectralSampler,projectedFan} from './spectrum-fan.mjs?v=beam4';
+import {createSpectrumFan,createSpectrumPanels,createSpectrumFlight,bindSpectrumPorts,flightToPanel,flightFromSelection,clickOrigin,makeObservationSwitch,createSpectralSampler,projectedFan} from './spectrum-fan.mjs?v=shore1';
 import * as T from './vendor/three-r180/three.module.min.js';
 import {initialHero,transition} from './hero-state.mjs?v=a1';
 import {station,heightAt,triangle,prismScale,nominalExit} from './hero-geometry.mjs?v=incidence4';
@@ -18,7 +20,7 @@ function geo(){const s=new T.Shape();triangle.forEach(([x,y],i)=>i?s.lineTo(x,y)
 
 export async function mountGraybox(stage,params=new URLSearchParams(location.search)){
  if(!stage)return false;
- const debug=params.get('debug')==='1',ocean=params.get('ocean')!=='0';
+ const debug=params.get('debug')==='1',ocean=params.get('ocean')!=='0',shoreOn=ocean&&params.get('shore')!=='0';
  let renderer;
  try{renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});}catch{return false;}
  const {texture,textured}=await prepareMoonTexture(T);
@@ -39,7 +41,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   new T.ShaderMaterial({uniforms:ocean?sea:lunar,vertexShader:ocean?tidalWaterVertex:moonVertex,
    fragmentShader:ocean?tidalWaterFragment:waterFrag,toneMapped:false,side:ocean?T.DoubleSide:T.FrontSide}));
  water.name=ocean?'Tidal sea':'Sea reflection';water.rotation.x=-Math.PI/2;water.position.y=seaLevel0;scene.add(water);
- let reef,motes;
+ let reef,motes,shore;
  if(ocean){
   reef=new T.Mesh(new T.DodecahedronGeometry(1,1),new T.ShaderMaterial({
    uniforms:sea,vertexShader:moonVertex,fragmentShader:`uniform float seaLevel;varying vec3 wp;
@@ -49,6 +51,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
     vec3 col=mix(vec3(.087,.105,.116),vec3(.025,.047,.058),wet);
     gl_FragColor=vec4(col*(.70+.30*max(n.y,0.))*(1.+.10*grain),1.);
    }`,toneMapped:false}));
+  if(shoreOn){shore=mountShore(T,sea,seaLevel0);scene.add(shore.ground,shore.halo);}
   reef.name='Tidal waterline reference';reef.scale.set(.124,.044,.082);reef.rotation.y=.43;scene.add(reef);
   const geometry=new T.BufferGeometry(), count=124;
   const hash=i=>{const t=Math.sin(i*127.1+77.7)*43758.54;return t-Math.floor(t);};
@@ -84,7 +87,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  let current=station(lunarSun(pPhase)), lastStation=null, state={...initialHero},previous=0,frame=0,visible=true,displayed=0,paused=false,sound,playing=false,disposed=false;
  const panels=[...document.querySelectorAll('.lens-panel')], panelFor=id=> document.getElementById(id==='writing'?'broadcast':id)?.closest('.lens-panel');
  const q=s=>container.querySelector(s);
- const container=document.createElement('div');container.className='hero3d';container.toggleAttribute('data-debug',debug);container.toggleAttribute('data-ocean',ocean);container.dataset.moonAlbedo=textured?'world':'fallback';
+ const container=document.createElement('div');container.className='hero3d';container.toggleAttribute('data-debug',debug);container.toggleAttribute('data-ocean',ocean);container.toggleAttribute('data-shore',shoreOn);container.dataset.moonAlbedo=textured?'world':'fallback';
  container.innerHTML=`
  <div class="hero3d__viewport" role="group" tabindex="0" aria-label="Moon: arrow keys adjust light"></div>
  <div class="hero3d__title"></div>
@@ -106,7 +109,11 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  <section class="hero3d__sea-blog" id="sea-blog" hidden inert aria-labelledby="hero-sea-title">
   <div class="hero3d__sea-copy"><span class="hero3d__sea-kicker"></span><h2 id="hero-sea-title" tabindex="-1"></h2></div>
   <div class="hero3d__sea-items"></div><details class="hero3d__sea-archives" hidden><summary></summary><div class="hero3d__archive-items"></div></details><a class="hero3d__sea-index" href="${new URL('../blog/',import.meta.url).pathname}"></a>
- </section><span class="hero3d__tide-note"></span>`:''}
+ </section><span class="hero3d__tide-note"></span>
+ ${shoreOn?`<figure class="hero3d__tide-plot" hidden>
+ <figcaption><span></span><small></small></figcaption>
+ <svg viewBox="0 0 154 53" aria-hidden="true"><path class="spring-range" d="M2 5H152M2 47H152"/><path class="tide-line"/><circle r="2.6"/></svg>
+ </figure>`:''}`:''}
  <div class="hero3d__toolbar">
   <label for="hero-p"><span>p</span><input id="hero-p" type="range" min="${ocean?-1:0}" max="1" step=".001" value="0"><output id="hero-p-number">0.00</output></label>
   <div class="hero3d__actions"><button type="button" id="hero-go"></button>
@@ -117,7 +124,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   <p class="hero3d__hint" id="hero3d-hint"></p>
  </div>`;
  const viewport=q('.hero3d__viewport'), slider=q('#hero-p'), phase=q('#hero-light'), links=q('.hero3d__links');
- const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./hero-graybox.css?v=calendar1b',import.meta.url);
+ const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./hero-graybox.css?v=shore1',import.meta.url);
  const styled=await new Promise(resolve=>{
   const timer=setTimeout(()=>resolve(false),4000);
   style.onload=()=>{clearTimeout(timer);resolve(true)};
@@ -163,16 +170,21 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  function haltFlight(){
   flying.cancel();chosen=-1;highlight(-1);
  }
- function select(i){
+ function select(i,event){
   if(disposed||state.p<.95||!optics)return;
   const port=ports[i],panel=panelFor(port.hash.slice(1));if(!panel)return;
   haltFlight();
   const {ribbons,width,height}=optics,ray=ribbons[i];
   if(location.hash!==port.hash)history.pushState(null,'',port.hash);
-  const arrive=(animated)=>{const origin=ray.target[0]/width*100;chosen=-1;highlight(i);showPanel(panel,panel,true,animated,origin);};
+  const relay=shoreOn?flightFromSelection({origin:clickOrigin(fan,event),samples:ray.samples,target:ray.target,width,height,fromCard:event?.currentTarget===port}):null;
+  const arrive=(animated)=>{
+   const origin=relay?.emerge??ray.target[0]/width*100;
+   chosen=-1;highlight(i);showPanel(panel,panel,true,animated,origin);
+   if(relay&&animated){panel.setAttribute('data-spectrum-arrival','');panel.style.setProperty('--arrival-color','var(--wave-'+i+')');}
+  };
   if(quiet()||paused){arrive(false);return;}
   chosen=i;highlight(i);
-  flying.play(flightToPanel({path:ray.path,origin:ray.target,width,height}),i,arrive);
+  flying.play(relay?.d??flightToPanel({path:ray.path,origin:ray.target,width,height}),i,arrive);
  }
  bindSpectrumPorts(ports,{select,highlight});
  pref.addEventListener('change',()=>{if(disposed)return;if(quiet())flying.finish(false);syncObservation();draw();});
@@ -199,7 +211,11 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
    if(phaseShown!==null)paintPhase(phaseShown);
    words('.hero3d__sea-kicker','PIC SPIN / BELOW THE WATERLINE','PIC SPIN / 海面之下');
    words('.hero3d__sea-index','Open text-only index ↗','打开纯文字目录 ↗');
-   words('.hero3d__tide-note','Tide demo · 40 s per cycle','潮汐示意 · 40 秒一周期');
+   words('.hero3d__tide-note',shoreOn?'Relative tide · not a forecast':'Tide demo · 40 s per cycle',shoreOn?'平衡潮示意 · 非潮汐预报':'潮汐示意 · 40 秒一周期');
+   if(shoreOn){
+    words('.hero3d__tide-plot figcaption span','Equilibrium tide','平衡潮');
+    words('.hero3d__tide-plot figcaption small','Zone reference','时区参考点');
+   }
   }
   words('#hero-go',state.p<0?'Surface':down?'Ascend':'Dive',state.p<0?'返回海面':down?'返回海上':'下潜月面');
   words('.hero3d__settings summary','Options','选项');
@@ -230,7 +246,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  // Only re-render the existing GL scene for ambient beam motion. The camera,
  // DOM layout and optical intersections are recomputed only by draw().
  let beamRAF=0,beamLast=0,beamElapsed=0,seaFocus=false;
- let rangeGoal=1,swellGoal=1,tideRange=1,feedStarted=false;
+ let rangeGoal=1,swellGoal=1,tideRange=1,feedInFlight=false,lastFeedAttempt=-Infinity;
  function updateToday(date=new Date()){
   if(!ocean)return;
   const zone=postsToday(dailyEntries??[],date),wrap=q('.hero3d__today');
@@ -244,12 +260,17 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   link.hidden=count===0;number.hidden=count>0;number.textContent=dailyEntries===null?'–':String(count);
   wrap.hidden=pPhase!=='now';
  }
- function fetchBlog(refresh=false){
-  if(feedStarted&&!refresh)return;feedStarted=true;
+ function fetchBlog(){
+  const now=performance.now(),minInterval=dailyEntries===null?4000:30000;
+  if(feedInFlight||now-lastFeedAttempt<minInterval)return;
+  feedInFlight=true;lastFeedAttempt=now;
   const url=new URL('../feed.json',import.meta.url);
   fetch(url,{signal:AbortSignal.timeout?.(4500),cache:'no-cache'}).then(r=>r.ok?r.json():null).then(feed=>{
    if(!feed)return;
-   dailyEntries=blogEntries({items:[...(Array.isArray(feed.items)?feed.items:[]),...(Array.isArray(feed._picspin_archive)?feed._picspin_archive:[])]},location.origin);
+   const entries=blogEntries({items:[...(Array.isArray(feed.items)?feed.items:[]),...(Array.isArray(feed._picspin_archive)?feed._picspin_archive:[])]},location.origin);
+   blogDay=siteDay(new Date());
+   if(JSON.stringify(entries)===JSON.stringify(dailyEntries)){updateToday();return;}
+   dailyEntries=entries;
    archiveItems=dailyEntries.filter(p=>p.archive);
    const rows=q('.hero3d__sea-items'),old=q('.hero3d__archive-items');
    rows.replaceChildren();old.replaceChildren();
@@ -265,8 +286,8 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
    }
    q('.hero3d__sea-archives').hidden=archiveItems.length===0;
    q('.hero3d__sea-index').hidden=dailyEntries.length>0;
-   blogDay=siteDay(new Date());updateToday();
-  }).catch(()=>{}); // Preserve the static listing link if the directory cannot be fetched.
+   updateToday();
+  }).catch(()=>{}).finally(()=>{feedInFlight=false;}); // Keep the last-good list and permit retry.
  }
  function relativeDays(event,now,zh){
   if(!event)return '';
@@ -291,6 +312,27 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   q('.hero3d__phase-note').hidden=true;
   if(index!==null)calendarTimer=setTimeout(()=>{if(disposed)return;phaseShown=index;paintPhase(index)},quiet()?0:440);
  }
+ const tideSite=shoreOn?approximateTideLocation():null;
+ let tide=null,tideStart=0,tideElapsed=0,offsetY=0,lastManual=null;
+ function setupTide(date){
+  if(!shoreOn)return;
+  const model=sampleTidalDay(globalThis.Astronomy,new Date(+date-TIDAL_DAY_MS),tideSite);
+  tideStart=tideElapsed;lastManual=null;
+  const figure=q('.hero3d__tide-plot');
+  figure.hidden=!model;
+  if(!model){tide=null;return;}
+  tide={model,amp:tideEnvelope(model),mid:(model.min+model.max)/2,instant:date};
+  const coord=(i,h)=>[2+150*i,26-21*h/.040];
+  tide.y=h=>model.range>1e-7?(h-tide.mid)*2*tide.amp/model.range:0;
+  const path=model.points.map(({height},i)=>(i?'L':'M')+coord(i/(model.points.length-1),tide.y(height)).map(n=>n.toFixed(2)).join(',')).join('');
+  figSet(path);
+  container.dataset.tideAmplitude=tide.amp.toFixed(5);
+  container.dataset.tideHours='24h50m';
+ }
+ function figSet(path){
+  const p=q('.hero3d__tide-plot .tide-line');
+  p.setAttribute('d',path);
+ }
  function choosePhase(name){
   if(name==='manual'||(!phases.includes(name)&&name!=='now'))return;
   pPhase=name;phase.value=name;
@@ -299,14 +341,31 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   phaseWalk=name==='now'?(lunarEpoch.phase||0)/360:phases.indexOf(name)/4;
   current=station(lunarSun(name));sound?.tint((current.light[2]+1)*.5);
   if(ocean){q('.hero3d__calendar').open=false;queuePhase(name==='now'?null:phases.indexOf(name));}
+  if(shoreOn)setupTide(instant??new Date());
   localize();draw();
  }
  function updateWater(dt){
   const blend=1-Math.exp(-dt*5.5);
   tideRange+=(rangeGoal-tideRange)*blend;
-  sea.waveScale.value+=(swellGoal-sea.waveScale.value)*blend;
+  sea.waveScale.value+=((shoreOn ? .54 : 1)*swellGoal-sea.waveScale.value)*blend;
   sea.waveTime.value=beamElapsed;
-  sea.seaLevel.value=seaLevel0+.035*tideRange*Math.sin(2*Math.PI*beamElapsed/40);
+  const raw=.035*tideRange*Math.sin(2*Math.PI*beamElapsed/40);
+  if(shoreOn){
+   let y=raw;
+   if(pPhase==='manual'){
+    lastManual??={y:offsetY,amp:tide?.amp??Math.max(.015,.040*tideRange)};
+    y=clamp(lastManual.y*Math.max(.015,.040*tideRange)/lastManual.amp,-.040,.040);
+    shore.levels(seaLevel0-Math.max(.015,.040*tideRange),seaLevel0+Math.max(.015,.040*tideRange));
+   }else if(tide){
+    const f=quiet()?1:clamp((tideElapsed-tideStart)/10);
+    y=tide.y(tideHeightAt(tide.model,f));
+    shore.levels(seaLevel0-tide.amp,seaLevel0+tide.amp);
+    const dot=q('.hero3d__tide-plot circle');dot.setAttribute('cx',String(2+150*f));dot.setAttribute('cy',String(26-21*y/.040));
+    container.dataset.tideProgress=f.toFixed(3);
+   }
+   offsetY=quiet()?y:offsetY+(y-offsetY)*blend;
+   sea.seaLevel.value=seaLevel0+clamp(offsetY,-.040,.040);
+  }else sea.seaLevel.value=seaLevel0+raw;
   water.position.y=sea.seaLevel.value;
   const skyDepth=clamp((sea.seaLevel.value-camera.position.y)/.33);
   scene.background.copy(sky).lerp(deep,skyDepth);
@@ -320,13 +379,16 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   cover.style.setProperty('--surfacing',String(smooth(.36,.91,at)));
   container.toggleAttribute('data-sea-blog',at>=.82);
   container.toggleAttribute('data-ocean-orbit',Math.abs(state.p)<.014&&!state.panel);
-  if(at>.20)fetchBlog();
   if(seaFocus&&at>=.92){q('#hero-sea-title').focus({preventScroll:true});seaFocus=false;}
  }
  const beamRunning=()=>!disposed&&visible&&!document.hidden&&!paused&&!quiet()&&!state.panel;
  function renderScene(t=performance.now()){
   if(beamRunning()){
-   if(beamLast)beamElapsed+=Math.min(.06,Math.max(0,t-beamLast)/1000);
+   if(beamLast){
+    const elapsed=Math.max(0,t-beamLast)/1000;
+    beamElapsed+=Math.min(.06,elapsed);
+    if(shoreOn)tideElapsed+=Math.min(.25,elapsed);
+   }
    beamLast=t;beam.animate(beamElapsed);
   }else beamLast=0;
   if(ocean)updateWater(quiet()?1/8:.035);
@@ -359,13 +421,17 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   }
   // Near-sea camera height and lunar distance are chosen together so the *geometric*
   // reflected moon has room below the horizon, rather than adding a second disk.
-  const initialDepth=ocean?(aspect<.7?Math.max(5.5,2.80/aspect):5.48):(aspect<.7?7.56:7.17);
+  const initialDepth=ocean?(aspect<.7?Math.max(5.5,2.80/aspect):shoreOn?7.25:5.48):(aspect<.7?7.56:7.17);
   const harborY=-1.448, pitch=ocean?Math.atan((.618-.5)*2*Math.tan(camera.fov*Math.PI/360)):null;
   const under=ocean?smooth(0,1,-state.p):0;
   if(ocean){
    const elongation=Math.acos(clamp(st.light[2],-1,1));
    rangeGoal=tidalRange(elongation);swellGoal=tidalWaveScale(elongation);
-   reef.position.set(-.51,seaLevel0-.014,initialDepth-.88);
+   if(shoreOn){
+    const r=shore.place(initialDepth,aspect,camera.fov);
+    reef.position.set(r.x,seaLevel0-.006,r.z);
+    reef.scale.set(r.width,.039,.049);
+   }else reef.position.set(-.51,seaLevel0-.014,initialDepth-.88);
    motes.position.z=initialDepth;
   }
   view0.set(0,harborY,initialDepth).normalize();
@@ -399,6 +465,18 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   const flip=new T.Quaternion().setFromAxisAngle(up,Math.PI);
   camera.quaternion.copy(q1.slerp(q2,smooth(.045,.60,progress))).multiply(flip);
   camera.updateMatrixWorld();
+  if(shoreOn){
+   shore.halo.position.copy(camera.position).normalize().multiplyScalar(-1.20);
+   shore.halo.quaternion.copy(camera.quaternion);
+   const gain=(.10+.90*(1+st.light[2])*.5)*(1-smooth(.05,.35,progress))*(1-smooth(0,.25,under));
+   shore.halo.material.uniforms.gain.value=gain;
+   shore.halo.visible=gain>.002;
+   shore.ground.visible=progress<.44;
+   if(debug&&progress===0){
+    const r=reef.position.clone().project(camera);
+    container.dataset.reefScreen=[(r.x+1)*.5,(1-r.y)*.5].map(x=>x.toFixed(4)).join(',');
+   }
+  }
   crystal.frame(camera,smooth(.46,.91,progress));
   beam.frame(camera,W,H,renderer.getPixelRatio(),smooth(.27,.88,progress));
   renderScene();syncBeam();
@@ -448,6 +526,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
    phaseWalk=unwrapLunarPhase(current.light,phaseWalk);
    queuePhase(phaseMarker(current.light,phaseWalk));
    updateToday();
+   if(shoreOn)q('.hero3d__tide-plot').hidden=true;
    for(const b of container.querySelectorAll('[data-moon-phase]'))b.setAttribute('aria-pressed','false');
   }
   draw();
@@ -481,6 +560,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  }
  function travel(to,push=true){
   haltFlight();paused=false;showPanel(null);
+  if(ocean&&to===-1)fetchBlog();
   if(push){
    if(to===1&&!location.hash)history.pushState(null,'','#spectrum');
    if(ocean&&to===-1&&location.hash!=='#sea-blog')history.pushState(null,'','#sea-blog');
@@ -606,10 +686,11 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  new ResizeObserver(draw).observe(viewport);
  new IntersectionObserver(([r])=>{visible=r.isIntersecting;syncBeam();if(visible){draw();if(state.p!==state.target||state.v)kick();}}).observe(stage);
  new MutationObserver(localize).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
- document.addEventListener('visibilitychange',()=>{syncBeam();if(document.hidden){if(frame)cancelAnimationFrame(frame);frame=0;if(playing){playing=false;sound.stop();localize();q('#hero-sound').setAttribute('aria-pressed','false');}}else{draw();if(state.p!==state.target||state.v)kick();}});
- const todayTick=()=>{if(disposed||document.hidden)return;
+ document.addEventListener('visibilitychange',()=>{syncBeam();if(document.hidden){if(frame)cancelAnimationFrame(frame);frame=0;if(playing){playing=false;sound.stop();localize();q('#hero-sound').setAttribute('aria-pressed','false');}}else{if(ocean)fetchBlog();draw();if(state.p!==state.target||state.v)kick();}});
+ const todayTick=(event)=>{if(disposed||document.hidden)return;
   if(ocean){
-   if(blogDay&&blogDay!==siteDay(new Date())){blogDay=siteDay(new Date());fetchBlog(true);}
+   if(blogDay&&blogDay!==siteDay(new Date()))fetchBlog();
+   else if(event?.type==='focus')fetchBlog();
    updateToday();
   }
   if(state.station)return;
@@ -618,6 +699,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  const calendarInterval=setInterval(todayTick,45000);
  window.addEventListener('focus',todayTick);
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();disposed=true;clearTimeout(calendarTimer);clearInterval(calendarInterval);window.removeEventListener('focus',todayTick);for(const [a,href] of originalBlogLinks)a.setAttribute('href',href);syncBeam();haltFlight();samples.dispose();beam.dispose();if(motes){motes.geometry.dispose();motes.material.dispose();}texture.dispose();reliefMap.dispose();crystal.dispose();renderer.dispose();style.remove();container.remove();stage.classList.remove('hero3d-enabled');if(playing)sound.stop();import('./spectral-lens.mjs?v=fan1');},{once:true});
+ if(shoreOn){const day=pPhase==='now'?new Date():quarterDate(globalThis.Astronomy,new Date(),phases.indexOf(pPhase))??new Date();setupTide(day);}
  localize();draw();if(ocean){fetchBlog();if(pPhase!=='now')queuePhase(phases.indexOf(pPhase));}if(location.hash)resolve();
  return true;
 }
