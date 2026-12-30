@@ -25,3 +25,11 @@ If CI deploys that host in the future, use a protected environment secret only
 in the deployment step, never in the Astro build or generated files. The upstream
 model ID also must match the deployed model. The actual gateway has not been
 configured until a request from the public site has been verified.
+
+### 私有 Vercel 验收版
+预览站的 `/api/portfolio-chat` 由 Vercel Function 处理。项目必须保持 Vercel Authentication
+保护全部部署；同源校验与单实例配额不能代替访问控制，也不应直接将此预览 API 公之于众。
+在 Vercel 项目 Settings → Environment Variables 中设置 `PORTFOLIO_QWEN_API_KEY`（Sensitive）
+和 `PORTFOLIO_QWEN_MODEL`（Qwen 服务实际模型 ID）。变量须覆盖此项目部署所用的环境，
+保存后重新部署；不将 key 放进 GitHub Pages、静态构建或公开仓库。未配置时 API 返回 503，
+页面回退为站内检索。GitHub Pages 仍使用上文单独配置的自托管代理。

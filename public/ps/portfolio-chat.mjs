@@ -36,7 +36,7 @@ export function mountPortfolioChat(root){
    const results=id?[lookup(id)].filter(Boolean):searchPortfolio(question);
    try{
      if(endpoint&&!id){
-       const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,language:zh()?'zh':'en'}),credentials:'omit',signal:AbortSignal.timeout(27000)});
+       const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,language:zh()?'zh':'en'}),credentials:endpoint.startsWith('/api/')?'same-origin':'omit',signal:AbortSignal.timeout(27000)});
        if(!r.ok)throw Error('gateway unavailable');
        const j=await r.json();
        if(typeof j.answer!=='string'||!j.answer.trim())throw Error();
