@@ -43,8 +43,8 @@ if('IntersectionObserver' in window){
 }
 $('#copy-wechat').addEventListener('click',async()=>{
  const status=$('#wechat-status');
- try{await navigator.clipboard.writeText('Hilbert-Hotel');status.textContent=say('Copied','已复制')}
- catch{status.textContent=say('Search: Hilbert-Hotel','请搜索：Hilbert-Hotel')}
+ try{await navigator.clipboard.writeText('希尔伯特旅馆');status.textContent=say('Copied','已复制')}
+ catch{status.textContent=say('Search: 希尔伯特旅馆','请搜索：希尔伯特旅馆')}
 });
 new MutationObserver(()=>{labelNow();if(quiet())stopAtlas()}).observe(html,{attributes:true,attributeFilter:['lang','data-prism-quiet']});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAtlas()});

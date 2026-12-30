@@ -10,6 +10,6 @@
 
 网页版不替访客执行关注，也不把小程序的订阅消息当作公众号关注。
 请从官方公众号后台下载 Hilbert-Hotel 的关注二维码，确认名称和主体正确，
-再转换成 `public/ps/wechat-official-qr.webp` 提交。Astro 构建检测到此文件会自动
+再转换成 `public/ps/wechat-official-qr.png` 提交。Astro 构建检测到此文件会自动
 展示扫码入口；没有文件时仍显示复制公众号名称的入口。关注由访客在微信内完成。
 不要把公众号 AppSecret、Access Token 或 JS SDK 的私密签名凭据放到 Pages。
