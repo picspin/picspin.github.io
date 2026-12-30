@@ -58,7 +58,7 @@ test('browser: tidal bay, prism target and underwater blog', {timeout:210000,ski
  await c('Emulation.setTouchEmulationEnabled',{enabled:!wide});
  await c('Page.addScriptToEvaluateOnNewDocument',{source:`const ActualDate=Date,fixedDate=location.search.includes('zero=1')?'2026-12-30T03:00:00Z':'2026-12-27T03:00:00Z';
  globalThis.Date=class extends ActualDate {constructor(...args){super(...(args.length?args:[fixedDate]))} static now(){return +new ActualDate(fixedDate);}};`});
- const url='http://127.0.0.1:'+app.address().port+'/';
+ const url='http://127.0.0.1:'+app.address().port+'/?shore=1';
  await c('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
  await c('Page.navigate',{url});
  const attr=k=>ev("document.querySelector('.hero3d')?.dataset."+k);
@@ -122,7 +122,7 @@ test('browser: tidal bay, prism target and underwater blog', {timeout:210000,ski
  assert.equal(await ev("document.querySelector('.hero3d__sea-index').getAttribute('href')"),'/blog/');
  await shot('blog');
  await ev("history.back()");await confirm("!location.hash && document.querySelector('.hero3d').dataset.p==='0'");
- await c('Page.navigate',{url:url+'?debug=1'});
+ await c('Page.navigate',{url:url+'&debug=1'});
  await confirm("document.querySelector('.hero3d')?.dataset.entryScreen");
  const reef=(await attr('reefScreen')).split(',').map(Number);
  assert.ok(reef[0]>.04&&reef[0]<.5&&reef[1]>.62&&reef[1]<.95,'reef visible in the bay');
@@ -165,7 +165,7 @@ test('browser: tidal bay, prism target and underwater blog', {timeout:210000,ski
   }
   await confirm("document.querySelector('#projects')?.hasAttribute('data-open')");
  }
- await c('Page.navigate',{url:url+'?zero=1'});
+ await c('Page.navigate',{url:url+'&zero=1'});
  await confirm("document.querySelector('.hero3d__today-posts b')?.textContent==='0'");
  assert.equal(await ev("document.querySelector('.hero3d__today-posts a').hidden"),true);
  assert.deepEqual(errors,[]);assert.deepEqual(shaderErrors,[]);
