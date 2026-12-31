@@ -204,8 +204,24 @@ test('browser: graybox camera, four solar phases, scene continuity, deep link, h
  await c('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
  await delay(100);await ev("document.querySelector('#hero-go').click()");
  assert.equal(await attr('p'),'1');
- const reduced=[await attr('frame'),await attr('beamTime')];await delay(175);
- assert.deepEqual([await attr('frame'),await attr('beamTime')],reduced,'reduced motion stops ambient rendering');
+ const readRender=()=>ev(`(()=>{const {frame,beamTime}=document.querySelector('.hero3d').dataset;return {frame:Number(frame),beamTime}})()`);
+ const layoutTurn=()=>ev(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))`);
+ const atEntry=await readRender();
+ // Instant navigation still scrolls into view. Let viewport observers finish any static draw
+ // before checking idle frames, but require the beam clock to be frozen throughout.
+ await layoutTurn();
+ const settled=await readRender();
+ assert.equal(settled.beamTime,atEntry.beamTime,'reduced motion freezes the beam during entry layout');
+ await delay(250);
+ assert.deepEqual(await readRender(),settled,'reduced motion leaves the settled scene idle');
+ // A real viewport change must still repaint the static scene without advancing the beam.
+ const width=wide?(process.env.QA_COMPACT?920:1360):390;
+ const height=process.env.QA_COMPACT?690:844;
+ await c('Emulation.setDeviceMetricsOverride',{width:width+16,height,deviceScaleFactor:1,mobile:!wide});
+ await confirm(`Number(document.querySelector('.hero3d').dataset.frame)>${settled.frame}`);
+ assert.equal((await readRender()).beamTime,atEntry.beamTime,'static resize must not restart ambient motion');
+ await c('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:!wide});
+ await layoutTurn();
  await ev("document.querySelector('.hero3d__links a[href=\"#projects\"]').click()");
  assert.equal(await ev("document.querySelector('#projects').hasAttribute('data-open') && !document.querySelector('.hero3d').hasAttribute('data-flight')"),true);
  await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");assert.equal(await attr('p'),'1');
