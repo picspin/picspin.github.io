@@ -192,3 +192,17 @@
 }
 @media(min-width:681px){.hero3d[data-review] .hero3d__phase-note{top:42%}}
 @media(max-width:580px){.hero3d[data-review] .hero3d__sea-door{bottom:clamp(119px,16vh,160px)}}
+/* The page follows the illuminated ribbon across the boundary into the card. */
+.hero-downstream-tunnel{position:fixed;inset:0;width:100vw;height:100vh;z-index:26;pointer-events:none;overflow:hidden;transition:opacity .3s}
+.hero-downstream-tunnel path:nth-child(2){filter:drop-shadow(0 0 9px currentColor)}
+#main>.lens-panel[data-flow-bridged][data-open]{margin-top:clamp(175px,35vh,295px)}
+.lens-panel[data-flow-landed]::before{
+ content:'';position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(ellipse at 20% 0%,color-mix(in srgb,var(--arrival-color) 66%,transparent),transparent 65%);
+ animation:review-reveal-light .90s ease-out both;
+}
+.lens-panel[data-flow-landed]{position:relative}
+@media(max-width:580px){
+ .hero3d[data-review] .hero3d__phase-note,.hero3d[data-review] .hero3d__today{top:65%;left:15px;right:auto;text-align:left}
+ .hero3d[data-review] .hero3d__phase-note:lang(zh){max-width:120px}
+}

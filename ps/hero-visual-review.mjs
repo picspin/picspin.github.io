@@ -1,6 +1,7 @@
 export function reviewCamera(aspect){
  // 36% of height at the baseline; never let the disk consume the narrow sides.
- return {depth:Math.max(7.27,3.08/aspect),y:-1.39,horizon:.625};
+ const depth=Math.max(6.04,2.72/aspect);
+ return {depth,y:Math.max(-1.14,-depth*.174),horizon:.634};
 }
 export function makeLunarHaze(T){
  const m=new T.ShaderMaterial({uniforms:{gain:{value:0},lit:{value:0}},
@@ -12,8 +13,8 @@ export function makeLunarHaze(T){
    float inner=exp(-max(0.,r-.85)*3.3)*lobe;
    float veil=exp(-r2*.61);
    float falloff=1.-smoothstep(2.07,2.80,r);
-   float a=gain*falloff*(.21*inner+.064*veil);
-   gl_FragColor=vec4(mix(vec3(.23,.37,.53),vec3(.45,.53,.63),inner),a);
+   float a=gain*falloff*(.265*inner+.118*veil);
+   gl_FragColor=vec4(mix(vec3(.54,.64,.77),vec3(.82,.87,.93),inner),a);
   }`,transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false});
  const mesh=new T.Mesh(new T.PlaneGeometry(5.7,5.7),m);
  mesh.name='Phase-weighted lunar scattered-light haze';mesh.frustumCulled=false;
