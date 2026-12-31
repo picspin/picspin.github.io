@@ -11,7 +11,7 @@ const chrome=[process.env.CHROME_BIN,'/usr/bin/google-chrome','/usr/bin/google-c
 const delay=n=>new Promise(r=>setTimeout(r,n));
 test('browser: review composition, tide and spectrum relay', {timeout:210000,skip: !chrome&&!process.env.CI}, async t=>{
  assert.ok(chrome,'Browser CI requires runner Chrome');
- const home=(await readFile('src/home.html','utf8')).replaceAll('__BASE__','');
+ const home=(await readFile('src/home.html','utf8')).replace('<html lang="en">','<html lang="en" data-picspin-edition="spectrum">').replaceAll('__BASE__','');
  const root=path.resolve('public');
  const types={'.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp'};
  const app=createServer(async(req,res)=>{
@@ -63,7 +63,7 @@ test('browser: review composition, tide and spectrum relay', {timeout:210000,ski
  await c('Emulation.setTouchEmulationEnabled',{enabled:!wide});
  await c('Page.addScriptToEvaluateOnNewDocument',{source:`const ActualDate=Date,fixedDate=location.search.includes('zero=1')?'2026-12-30T03:00:00Z':'2026-12-27T03:00:00Z';
  globalThis.Date=class extends ActualDate {constructor(...args){super(...(args.length?args:[fixedDate]))} static now(){return +new ActualDate(fixedDate);}};`});
- const url='http://127.0.0.1:'+app.address().port+'/?review=1';
+ const url='http://127.0.0.1:'+app.address().port+'/?ci=release';
  await c('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
  await c('Page.navigate',{url});
  const attr=k=>ev("document.querySelector('.hero3d')?.dataset."+k);

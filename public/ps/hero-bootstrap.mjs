@@ -1,4 +1,5 @@
 const qs=new URLSearchParams(location.search);
+if(document.documentElement.dataset.picspinEdition==='spectrum'&&!qs.has('review'))qs.set('review','1');
 // The rejected shore study is opt-in; the accepted ocean scene stays public.
 if(qs.get('shore')!=='1'||qs.get('review')==='1')qs.set('shore','0');
 const legacy=()=>import('./spectral-lens.mjs?v=fan1');

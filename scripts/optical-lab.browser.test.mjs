@@ -15,8 +15,8 @@ test('browser: lunar clock, relighting, descent, spectrum, gallery and return', 
  const root=path.resolve('public');
  const types={'.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp'};
  const app=createServer(async(req,res)=>{
-  if(req.url==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(home);return}
   const pathname=new URL(req.url,'http://127.0.0.1').pathname;
+  if(pathname==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(home);return}
   const p=path.resolve(root,'.'+pathname);
   if(!p.startsWith(root+path.sep)){res.writeHead(404);return res.end()}
   try{const bytes=await readFile(p);res.writeHead(200,{'Content-Type':types[path.extname(p)]||'application/octet-stream'});res.end(bytes)}
@@ -47,7 +47,7 @@ test('browser: lunar clock, relighting, descent, spectrum, gallery and return', 
  await c('Emulation.setDeviceMetricsOverride',{width:wide?1360:390,height:844,deviceScaleFactor:1,mobile:!wide});
  await c('Emulation.setTouchEmulationEnabled',{enabled:!wide});
  await c('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
- await c('Page.navigate',{url:'http://127.0.0.1:'+app.address().port+'/'});
+ await c('Page.navigate',{url:'http://127.0.0.1:'+app.address().port+'/?hero=classic'});
  await confirm("document.querySelector('#lunar-surface')?.hidden===false && !!document.querySelector('#ocean-gl').dataset.ready");
  assert.equal(await ev("typeof Astronomy.MoonPhase"),'function','pinned ephemeris loaded locally');
  assert.equal(await ev("getComputedStyle(document.querySelector('#prism-act')).display"),'none');

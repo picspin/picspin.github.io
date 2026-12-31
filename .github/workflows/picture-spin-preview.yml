@@ -1,0 +1,21 @@
+name: Picture Spin Preview Checks
+on:
+  push:
+    branches: [preview/pic-spin-downstream, fix/astro-classic-ci, release/lunar-spectrum]
+permissions:
+  contents: read
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      # Real double-tap timing can fail if several software WebGL browsers compete for CPU.
+      - run: npm test -- --test-concurrency=1
+      - run: npm run build
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
