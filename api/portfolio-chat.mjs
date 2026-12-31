@@ -41,7 +41,8 @@ export function createPreviewHandler({env=process.env,fetcher=fetch,now=Date.now
       const question=typeof body?.question==='string'?body.question.trim():'';
       if(!question||question.length>500)return json(400,{error:'question'});
       const {status,data,upstreamStatus}=await answerPortfolio({question,language:body.language,model,key,fetcher});
-      if(upstreamStatus)console.warn('portfolio-chat upstream HTTP '+upstreamStatus);\n      return json(status,upstreamStatus?{...data,upstreamStatus}:data);
+      if(upstreamStatus)console.warn('portfolio-chat upstream HTTP '+upstreamStatus);
+      return json(status,upstreamStatus?{...data,upstreamStatus}:data);
     }catch(e){const timeout=e?.name==='TimeoutError';console.warn('portfolio-chat '+(timeout?'upstream_timeout':'transport_error'));return json(502,{error:timeout?'upstream_timeout':'gateway_unavailable'})}
     finally{active--}
   };
