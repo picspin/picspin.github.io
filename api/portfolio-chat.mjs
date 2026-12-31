@@ -30,7 +30,7 @@ export function createPreviewHandler({env=process.env,fetcher=fetch,now=Date.now
       return json(403,{error:'origin'});
     if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')||''))return json(415,{error:'content_type'});
     if(Number(request.headers.get('content-length'))>MAX)return json(413,{error:'size'});
-    const model=env.PORTFOLIO_QWEN_MODEL?.trim(),key=env.PORTFOLIO_QWEN_API_KEY?.trim();
+    const model=env.PORTFOLIO_MAGPIE_MODEL?.trim(),key=env.PORTFOLIO_MAGPIE_API_KEY?.trim();
     if(!model||!key)return json(503,{error:'model_not_configured'});
     if(now()-start>=60000){start=now();budget=0}
     if(active>=2||budget>=12)return json(429,{error:'capacity'});

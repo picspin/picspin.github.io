@@ -11,7 +11,7 @@ test('protected-preview handler fails closed, bounds input and forwards only pub
  let called=0;
  const fetcher=async(url,options)=>{
    called++;
-   assert.equal(url,'https://qwen.hilbert-space.store/v1/chat/completions');
+   assert.equal(url,'https://magpie.hilbert-space.store/v1/chat/completions');
    assert.equal(options.headers.Authorization,'Bearer fixture');
    assert.equal(options.redirect,'error');
    const sent=JSON.parse(options.body);
@@ -22,7 +22,7 @@ test('protected-preview handler fails closed, bounds input and forwards only pub
    assert.equal(sent.messages[1].content,'Flow-Image 能模拟什么？');
    return Response.json({choices:[{message:{content:'公开资料中的回答'}}]});
  };
- const env={PORTFOLIO_QWEN_MODEL:'fixture-model',PORTFOLIO_QWEN_API_KEY:'fixture'};
+ const env={PORTFOLIO_MAGPIE_MODEL:'fixture-model',PORTFOLIO_MAGPIE_API_KEY:'fixture'};
  const handle=createPreviewHandler({env,fetcher});
  const good=JSON.stringify({question:'Flow-Image 能模拟什么？',language:'zh',url:'https://ignored.example'});
  assert.equal((await handle(ask(null,{method:'GET'}))).status,405);

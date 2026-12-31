@@ -14,7 +14,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: npm test
+      # Real double-tap timing can fail if several software WebGL browsers compete for CPU.
+      - run: npm test -- --test-concurrency=1
       - run: npm run build
         env:
           ASTRO_TELEMETRY_DISABLED: '1'

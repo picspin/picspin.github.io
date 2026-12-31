@@ -37,7 +37,7 @@ export function createBridge({model,key,fetcher=fetch}={}){
  }).setTimeout(10500);
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- const server=createBridge({model:process.env.PORTFOLIO_QWEN_MODEL,key:process.env.PORTFOLIO_QWEN_API_KEY});
+ const server=createBridge({model:process.env.PORTFOLIO_MAGPIE_MODEL,key:process.env.PORTFOLIO_MAGPIE_API_KEY});
  server.requestTimeout=12000;
  server.listen(Number(process.env.PORT||8877),'127.0.0.1');
 }

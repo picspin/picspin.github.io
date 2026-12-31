@@ -1,6 +1,6 @@
 import {searchPortfolio} from '../../public/ps/portfolio-kb.mjs';
 
-const upstream='https://qwen.hilbert-space.store/v1/chat/completions';
+const upstream='https://magpie.hilbert-space.store/v1/chat/completions';
 const reply=(status,data)=>({status,data});
 export async function answerPortfolio({question,language,model,key,fetcher=fetch}){
   const lang=language==='zh'?'zh':'en';

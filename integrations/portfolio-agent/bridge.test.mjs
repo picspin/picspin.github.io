@@ -23,7 +23,7 @@ test('bridge restricts origin, enforces inputs, and only sends public notes to f
  const result=await request({question:'请介绍 Flow-Image',language:'zh'}); assert.equal(result.status,200);
  assert.equal(result.headers.get('access-control-allow-origin'),headers.Origin);
  assert.deepEqual(await result.json(),{answer:'Grounded reply',sourceIds:['flow']});
- assert.equal(calls[0][0],'https://qwen.hilbert-space.store/v1/chat/completions');
+ assert.equal(calls[0][0],'https://magpie.hilbert-space.store/v1/chat/completions');
  const sent=JSON.parse(calls[0][1].body);
  assert.equal(sent.model,'stub');assert.equal(sent.tools,undefined);assert.match(sent.messages[0].content,/合成算例/);
 });

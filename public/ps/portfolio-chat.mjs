@@ -10,8 +10,8 @@ export function mountPortfolioChat(root){
  if(endpoint){
    const note=$('#ask-service-note');
    if(note){
-    note.dataset.en='Your typed question is sent to the Pic Spin Qwen gateway. Do not include private information.';
-    note.dataset.zh='你输入的问题会发往 Pic Spin 的 Qwen 服务，请勿填写私密信息。';
+    note.dataset.en='Your typed question is sent to the Pic Spin Magpie gateway. Do not include private information.';
+    note.dataset.zh='你输入的问题会发往 Pic Spin 的 Magpie 服务，请勿填写私密信息。';
     const localize=()=>{note.textContent=zh()?note.dataset.zh:note.dataset.en;};localize();
     new MutationObserver(localize).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
    }
