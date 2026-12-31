@@ -205,7 +205,7 @@ test('browser: graybox camera, four solar phases, scene continuity, deep link, h
  await delay(100);await ev("document.querySelector('#hero-go').click()");
  assert.equal(await attr('p'),'1');
  const readRender=()=>ev(`(()=>{const {frame,beamTime}=document.querySelector('.hero3d').dataset;return {frame:Number(frame),beamTime}})()`);
- const layoutTurn=()=>ev(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))`);
+ const layoutTurn=()=>ev(`(async()=>{for(let frame=0;frame<3;frame++) await new Promise(requestAnimationFrame);return true})()`);
  const atEntry=await readRender();
  // Instant navigation still scrolls into view. Let viewport observers finish any static draw
  // before checking idle frames, but require the beam clock to be frozen throughout.
