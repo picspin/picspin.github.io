@@ -70,6 +70,7 @@ test('browser: review composition, tide and spectrum relay', {timeout:210000,ski
  const shot=async label=>{if(process.env.QA_SCREENSHOT){const {data}=await c('Page.captureScreenshot',{format:'png'});await writeFile(process.env.QA_SCREENSHOT+'-'+label+'.png',Buffer.from(data,'base64'));}};
  await confirm("document.querySelector('.hero3d')?.dataset.p==='0'");
  await confirm("document.querySelector('.header-routes summary').getBoundingClientRect().height>=44");
+ assert.ok(await ev("(()=>{const b=document.querySelector('.header-routes summary').getBoundingClientRect();return Math.abs((b.left+b.right)/2-innerWidth/2)<1})()"),'route toggle is centered on the viewport');
  assert.equal(await ev("document.querySelector('.header-moonshot').getBoundingClientRect().height"),0);
  assert.equal(await ev("!!document.querySelector('.hero3d__moon-door, .hero3d__entry-pair')"),false);
  await ev("document.querySelector('.header-routes summary').click()");

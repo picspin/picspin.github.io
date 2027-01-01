@@ -237,22 +237,27 @@ body{background:#05080d!important}
 @media(max-width:680px){#spectrum{--orbit-size:min(80vw,45svh,405px)}.lunar-orbit{top:37%}.lunar-entry{top:68%}.lunar-tools{gap:.43rem}.lunar-tools label{gap:.4rem} #lunar-angle{width:clamp(63px,17vw,130px)}.lunar-back{top:66px}}
 @media(max-height:520px){.lunar-entry{top:66%}.lunar-tools{bottom:6px}}
 
-/* One quiet menu in the header, away from the ocean entry. */
-.lens-header .header-routes{margin-inline-start:auto;min-width:0}
+/* Equal outer tracks keep the route control on the orbit's center axis. */
+.shell.top.lens-header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px}
+.lens-header .brand{grid-column:1;grid-row:1;justify-self:start}
+.lens-header .header-routes{grid-column:2;grid-row:1;min-width:0}
+.lens-header .langs{grid-column:3;grid-row:1;justify-self:end}
 .header-routes details{position:relative}
 .header-routes summary,.header-routes__menu a{box-sizing:border-box;display:flex;align-items:center;gap:.42rem;min-height:44px;padding:.4rem .68rem;color:#e4eef8;font:550 .79rem/1.2 system-ui,sans-serif;text-decoration:none;white-space:nowrap}
 .header-routes summary{cursor:pointer;list-style:none;border:1px solid #849ab738;border-radius:999px;background:#101c2e75}
 .header-routes summary::-webkit-details-marker{display:none}
 .header-routes details[open] summary svg{transform:rotate(180deg)}
 .header-routes details:not([open]) .header-routes__menu{display:none}
-.header-routes__menu{position:absolute;inset-inline-end:0;inset-block-start:calc(100% + 5px);min-width:100%;padding:3px;border:1px solid #849ab745;border-radius:12px;background:#101c2edb;backdrop-filter:blur(10px)}
+.header-routes__menu{position:absolute;left:50%;transform:translateX(-50%);inset-block-start:calc(100% + 5px);min-width:100%;padding:3px;border:1px solid #849ab745;border-radius:12px;background:#101c2edb;backdrop-filter:blur(10px)}
 .header-routes__menu a{border-radius:8px}
 .header-routes :is(a,summary):is(:hover,:focus-visible){background:#263a52;color:white}
 .header-routes :is(a,summary):focus-visible{outline:2px solid #cbdcf0;outline-offset:2px}
 @media(max-width:480px){
- .shell.top.lens-header{gap:7px;flex-wrap:nowrap;padding-inline:10px}
- .lens-header .brand{order:0}
- .lens-header .header-routes{order:1;margin-inline-start:0}
- .lens-header .langs{order:2}
+ .shell.top.lens-header{gap:5px;padding-inline:10px}
  .header-routes summary{padding-inline:.55rem}
+}
+@media(max-width:350px){
+ .shell.top.lens-header{padding-inline:7px}
+ .header-routes summary{gap:.22rem;padding-inline:.42rem;font-size:.72rem}
+ .lens-header .brand{font-size:.94rem}
 }
