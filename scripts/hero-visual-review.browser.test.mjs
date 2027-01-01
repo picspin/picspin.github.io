@@ -69,6 +69,12 @@ test('browser: review composition, tide and spectrum relay', {timeout:210000,ski
  const attr=k=>ev("document.querySelector('.hero3d')?.dataset."+k);
  const shot=async label=>{if(process.env.QA_SCREENSHOT){const {data}=await c('Page.captureScreenshot',{format:'png'});await writeFile(process.env.QA_SCREENSHOT+'-'+label+'.png',Buffer.from(data,'base64'));}};
  await confirm("document.querySelector('.hero3d')?.dataset.p==='0'");
+ await confirm("document.querySelector('.hero3d__moon-door')?.getBoundingClientRect().height>=44");
+ await ev("document.querySelector('.hero3d__moon-door').click()");
+ await confirm("document.querySelector('.hero3d')?.dataset.p==='1'");
+ await ev("history.back()");
+ await confirm("!location.hash && document.querySelector('.hero3d').dataset.p==='0'");
+
  await confirm("document.querySelector('.hero3d__today-posts a')?.getAttribute('href')==='/blog/field-notes/'");
  assert.equal(await ev("document.querySelector('.hero3d__today-posts a').textContent"),'1');
  assert.equal(await ev("document.querySelector('.header-blog').getAttribute('href')"),'#sea-blog');
@@ -183,5 +189,10 @@ test('browser: review composition, tide and spectrum relay', {timeout:210000,ski
  await c('Page.navigate',{url:url+'&zero=1'});
  await confirm("document.querySelector('.hero3d__today-posts b')?.textContent==='0'");
  assert.equal(await ev("document.querySelector('.hero3d__today-posts a').hidden"),true);
+ await ev("location.hash='#ask'");
+ await confirm("document.querySelector('#ask')?.hasAttribute('data-open') && document.querySelector('#ask-input')?.tagName==='TEXTAREA'");
+ await confirm("document.querySelector('#ask-log article[data-side=site] img')?.getAttribute('src')==='/ps/little-spin.svg'");
+ await ev("document.querySelector('#ask-input').value='Flow-Image';document.querySelector('#ask-form').requestSubmit()");
+ await confirm("document.querySelector('#ask-log article[data-side=site] a')?.href.endsWith('/flow-image/')");
  assert.deepEqual(errors,[]);assert.deepEqual(shaderErrors,[]);
 });

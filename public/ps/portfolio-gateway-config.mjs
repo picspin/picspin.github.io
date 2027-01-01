@@ -3,8 +3,9 @@ export function publicGateway(value){
  if(!value)return '';
  try{
   const u=new URL(value);
-  if(u.protocol!=='https:'||!/(^|\.)hilbert-space\.store$/i.test(u.hostname)
-    ||u.port||u.username||u.password||u.search||u.hash||u.pathname!=='/portfolio-chat')return '';
+  const vercel=u.hostname==='pic-spin-visual-preview.vercel.app'&&u.pathname==='/api/portfolio-chat';
+  const own=/(^|\.)hilbert-space\.store$/i.test(u.hostname)&&u.pathname==='/portfolio-chat';
+  if(u.protocol!=='https:'||(!vercel&&!own)||u.port||u.username||u.password||u.search||u.hash)return '';
   return u.href;
  }catch{return '';}
 }

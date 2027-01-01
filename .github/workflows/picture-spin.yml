@@ -21,6 +21,7 @@ jobs:
       - run: npm run build
         env:
           ASTRO_TELEMETRY_DISABLED: '1'
+          PICSPIN_CHAT_GATEWAY: ${{ vars.PICSPIN_CHAT_GATEWAY }}
       - uses: actions/upload-artifact@v4
         with:
           name: picture-spin-site
