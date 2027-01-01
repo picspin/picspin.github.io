@@ -51,4 +51,4 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAtlas()
 document.addEventListener('lens:closed',e=>{if(e.detail==='about')stopAtlas()});
 show(0);
 const ask=$('.ask-panel');
-if(ask)import('./portfolio-chat.mjs?v=contact1').then(m=>m.mountPortfolioChat(ask)).catch(()=>{});
+if(ask)import('./portfolio-chat.mjs?v=spin-chat1').then(m=>m.mountPortfolioChat(ask)).catch(()=>{});

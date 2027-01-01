@@ -75,3 +75,24 @@ body .shell.top .langs button[aria-pressed=false]{color:#b9cbe4}
 body .hotel-map>small{color:#b9cbe4}
 .atlas-controls button{font-family:ui-monospace,monospace;font-variant-emoji:text}
 .links a:focus-visible,.beam-nav a:focus-visible,.spectrum-section button:focus-visible{outline:2px solid #b5dcff;outline-offset:3px}
+
+/* Little Spin: use the 420 nm violet in the existing site palette. */
+.ask-panel{background:linear-gradient(145deg,#151a32,#101627 75%);border-color:#4f496f;--spin-ink:#f0ecff;--spin-soft:#bab4d3}
+.little-spin-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.75rem;align-items:center}
+.little-spin-head h3{margin:0 0 .16rem;color:var(--spin-ink);font-size:1.05rem}
+.little-spin-head p,#ask-status{color:var(--spin-soft);font-size:.85rem}
+.little-spin-head .button{white-space:nowrap}
+#ask-log{max-height:min(45svh,24rem);display:grid;gap:.65rem;overflow:auto;padding:.45rem .1rem}
+#ask-log article{background:none;padding:0;display:flex;align-items:flex-start;gap:.45rem;max-width:95%;justify-self:start}
+#ask-log article[data-side=user]{background:none;justify-self:end}
+#ask-log article .spin-message{background:#25263e;border:1px solid #404059;border-radius:0 13px 13px 13px;padding:.55rem .7rem;color:var(--spin-ink);min-width:0;overflow-wrap:anywhere}
+#ask-log article[data-side=user] .spin-message{background:#392e55;border-color:#625278;border-radius:13px 0 13px 13px}
+#ask-log article .spin-message p{white-space:pre-wrap}
+#ask-log article .spin-message ul{margin:.45rem 0 0;padding-inline-start:1.25rem;font-size:.85rem}
+#ask-log article img{flex:none}
+.ask-panel textarea{box-sizing:border-box;width:100%;min-width:0;resize:vertical;min-height:44px;padding:.63rem .74rem;background:#131626;border:1px solid #605c81;border-radius:8px;font:inherit;color:var(--spin-ink)}
+.ask-panel textarea:focus-visible,.ask-panel button:focus-visible{outline:2px solid #cbbaff;outline-offset:2px}
+.ask-panel button{min-height:44px}#ask-status:empty{display:none}
+@media(max-width:490px){.little-spin-head{grid-template-columns:44px minmax(0,1fr) auto;gap:.45rem}.little-spin-head>img{width:40px;height:40px}}
+body #projects .hotel-map>img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;border-radius:10px}
+body #projects .card figure>img:is([src$="project-philharmonie.webp"],[src$="project-necromancer.webp"]){aspect-ratio:3/2;object-fit:contain;background:#101725}

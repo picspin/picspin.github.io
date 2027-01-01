@@ -106,7 +106,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
  <canvas class="hero3d__samples light-samples" aria-hidden="true"></canvas>
  <div class="hero3d__observation" hidden></div>
  <nav class="hero3d__links" aria-label="Portfolio" hidden></nav>
- ${ocean?`<a class="hero3d__sea-door" href="#sea-blog"></a>
+ ${ocean?`<div class="hero3d__entry-pair"><button type="button" class="hero3d__moon-door"></button><a class="hero3d__sea-door" href="#sea-blog"></a></div>
  <details class="hero3d__calendar"><summary></summary><div>
   ${['now',...phases].map(name=>'<button type="button" data-moon-phase="'+name+'"></button>').join('')}
  </div></details>
@@ -130,7 +130,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   <p class="hero3d__hint" id="hero3d-hint"></p>
  </div>`;
  const viewport=q('.hero3d__viewport'), slider=q('#hero-p'), phase=q('#hero-light'), links=q('.hero3d__links');
- const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./hero-graybox.css?v=review3b',import.meta.url);
+ const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./hero-graybox.css?v=picspin-title1',import.meta.url);
  const styled=await new Promise(resolve=>{
   const timer=setTimeout(()=>resolve(false),4000);
   style.onload=()=>{clearTimeout(timer);resolve(true)};
@@ -231,8 +231,9 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   ['Now','New Moon','First quarter','Full Moon','Last quarter','Manual','Next New Moon'].forEach((s,i)=>phase.options[i].textContent=zh?['此刻','新月','上弦','满月','下弦','手动','次朔'][i]:s);
   const down=state.target>.5 || state.p>=.99;
   if(ocean){
+   words('.hero3d__moon-door','Dive into Moonshot','潜入月面');
    words('.hero3d__sea-door','Dive into the blog','潜入博客');
-   words('#hero-sea-title','Pic Spin Blog','Pic Spin 博客');
+   words('#hero-sea-title','PicSpin Blog','PicSpin 博客');
    words('.hero3d__calendar summary','Moon phase','月相');
    words('.hero3d__today-posts span',"Today's posts",'今日博文');
    words('.hero3d__sea-archives summary','Archive','旧文');
@@ -243,7 +244,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
    }
    updateToday();
    if(phaseShown!==null)paintPhase(phaseShown);
-   words('.hero3d__sea-kicker','PIC SPIN / BELOW THE WATERLINE','PIC SPIN / 海面之下');
+   words('.hero3d__sea-kicker','PICSPIN / BELOW THE WATERLINE','PICSPIN / 海面之下');
    words('.hero3d__sea-index','Open text-only index ↗','打开纯文字目录 ↗');
    words('.hero3d__tide-note',tideOn?'Relative tide · not a forecast':'Tide demo · 40 s per cycle',tideOn?'平衡潮示意 · 非潮汐预报':'潮汐示意 · 40 秒一周期');
    if(tideOn){
@@ -669,6 +670,7 @@ export async function mountGraybox(stage,params=new URLSearchParams(location.sea
   event({type:'SCRUB',p:value});
  });
  q('#hero-go').addEventListener('click',goOrBack);
+ q('.hero3d__moon-door')?.addEventListener('click',e=>{travel(1);if(e.detail===0)viewport.focus({preventScroll:true});});
  q('#hero-stop').addEventListener('click',()=>{paused=!paused;if(paused){flying.finish(false);flow?.finish();}localize();syncBeam();if(!paused&&(state.p!==state.target||state.v))kick()});
  phase.value=pPhase;phase.addEventListener('change',()=>choosePhase(phase.value));
  q('#hero-sound').addEventListener('click',async()=>{
