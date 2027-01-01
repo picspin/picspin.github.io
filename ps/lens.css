@@ -123,8 +123,6 @@ html[data-prism-quiet] #main>.lens-panel[data-animate]{animation:none!important}
 .beam-port .port-label{position:static;opacity:1;transform:none;border:0;background:transparent;padding:.17rem .2rem;color:#e3ecfa;font-size:inherit;white-space:normal;text-shadow:0 1px 7px #02060b}
 .beam-port:is(:hover,:focus-visible,[aria-expanded=true]){background:color-mix(in srgb,var(--beam) 17%,#0b1425)}
 .spectral-detector{opacity:.72;transform:translate(-2px,-50%)}.spectral-detector svg{width:16px;height:25px}
-.lens-header .header-blog{margin-inline-start:auto;margin-inline-end:12px;color:#cfe0f7;text-decoration:none;font:600 .8rem system-ui,sans-serif;display:inline-block;padding:.38rem .6rem;border-radius:7px}
-.lens-header .header-blog:is(:hover,:focus-visible){background:#22354d}
 .gallery-portfolio{margin:1.35rem 0 0;background:#0d1729;border:1px solid #344662;border-radius:12px;padding:.8rem}
 .gallery-portfolio figcaption{position:static;margin:.3rem .45rem .55rem;color:#bfd1ea;font:600 .84rem system-ui,sans-serif}
 .personal-gallery{display:grid;grid-auto-flow:column;grid-auto-columns:46%;gap:.55rem;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:.3rem;color-scheme:dark}
@@ -140,7 +138,7 @@ html[data-prism-quiet] #main>.lens-panel[data-animate]{animation:none!important}
 .channel-editorial p{color:#b9cae1;margin:.4rem 0}.channel-editorial .links{margin-top:.85rem}
 .channel-editorial #wechat-status{color:#ace8d9;font-size:.84rem}
 @media(max-width:740px){.content-hub{grid-template-columns:1fr}.channel-editorial{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr)}.channel-editorial img{height:100%;aspect-ratio:auto}}
-@media(max-width:480px){.content-hub .channel-editorial{display:flex}.channel-editorial img{height:auto;aspect-ratio:1.9}.personal-gallery{grid-auto-columns:81%}.beam-port{height:32px;font-size:.72rem;gap:.36rem;min-width:92px}.lens-header .header-blog{margin-right:7px}}
+@media(max-width:480px){.content-hub .channel-editorial{display:flex}.channel-editorial img{height:auto;aspect-ratio:1.9}.personal-gallery{grid-auto-columns:81%}.beam-port{height:32px;font-size:.72rem;gap:.36rem;min-width:92px}}
 
 /* Far Side: one optical object, one celestial silhouette, one low waterline. */
 body{background:#05080d!important}
@@ -238,3 +236,23 @@ body{background:#05080d!important}
 #spectrum[data-act=dive] .lunar-entry,#spectrum[data-act=dive] .lunar-tools{opacity:0;pointer-events:none;transition:opacity .24s}
 @media(max-width:680px){#spectrum{--orbit-size:min(80vw,45svh,405px)}.lunar-orbit{top:37%}.lunar-entry{top:68%}.lunar-tools{gap:.43rem}.lunar-tools label{gap:.4rem} #lunar-angle{width:clamp(63px,17vw,130px)}.lunar-back{top:66px}}
 @media(max-height:520px){.lunar-entry{top:66%}.lunar-tools{bottom:6px}}
+
+/* One quiet menu in the header, away from the ocean entry. */
+.lens-header .header-routes{margin-inline-start:auto;min-width:0}
+.header-routes details{position:relative}
+.header-routes summary,.header-routes__menu a{box-sizing:border-box;display:flex;align-items:center;gap:.42rem;min-height:44px;padding:.4rem .68rem;color:#e4eef8;font:550 .79rem/1.2 system-ui,sans-serif;text-decoration:none;white-space:nowrap}
+.header-routes summary{cursor:pointer;list-style:none;border:1px solid #849ab738;border-radius:999px;background:#101c2e75}
+.header-routes summary::-webkit-details-marker{display:none}
+.header-routes details[open] summary svg{transform:rotate(180deg)}
+.header-routes details:not([open]) .header-routes__menu{display:none}
+.header-routes__menu{position:absolute;inset-inline-end:0;inset-block-start:calc(100% + 5px);min-width:100%;padding:3px;border:1px solid #849ab745;border-radius:12px;background:#101c2edb;backdrop-filter:blur(10px)}
+.header-routes__menu a{border-radius:8px}
+.header-routes :is(a,summary):is(:hover,:focus-visible){background:#263a52;color:white}
+.header-routes :is(a,summary):focus-visible{outline:2px solid #cbdcf0;outline-offset:2px}
+@media(max-width:480px){
+ .shell.top.lens-header{gap:7px;flex-wrap:nowrap;padding-inline:10px}
+ .lens-header .brand{order:0}
+ .lens-header .header-routes{order:1;margin-inline-start:0}
+ .lens-header .langs{order:2}
+ .header-routes summary{padding-inline:.55rem}
+}
