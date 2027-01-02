@@ -4,7 +4,8 @@ import {existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {publicGateway} from '../../public/ps/portfolio-gateway-config.mjs';
 const base=import.meta.env.BASE_URL.replace(/\/$/,'');
-const gateway=publicGateway(process.env.PICSPIN_CHAT_GATEWAY);
+// The canonical Pages build uses the guarded production gateway; set 'off' to disable.
+const gateway=publicGateway(process.env.PICSPIN_CHAT_GATEWAY || 'https://pic-spin-visual-preview.vercel.app/api/portfolio-chat');
 const qr=existsSync(resolve(process.cwd(),'public/ps/wechat-official-qr.png'));
 const qrMarkup=qr?`<details class="wechat-follow-qr" style="margin-top:.85rem"><summary><span data-en="Follow on WeChat" data-zh="微信扫码关注">Follow on WeChat</span></summary><figure style="margin:.65rem 0 0"><a href="${base}/ps/wechat-official-qr.png"><img src="${base}/ps/wechat-official-qr.png" alt="希尔伯特旅馆 · Hilbert-Hotel WeChat QR code" width="1074" height="1431" style="display:block;max-width:min(100%,260px);height:auto;border-radius:8px" loading="lazy"/></a><figcaption><span data-en="Scan in WeChat, or press and hold the code in WeChat." data-zh="用微信扫一扫；在微信内可长按识别。">Scan in WeChat, or press and hold the code in WeChat.</span></figcaption></figure></details>`:'';
 const document=raw.replace('<html lang="en">','<html lang="en" data-picspin-edition="spectrum">').replaceAll('__BASE__',base).replace('<!-- PICSPIN_WECHAT_OFFICIAL_QR -->',qrMarkup);
